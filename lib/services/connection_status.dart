@@ -1,12 +1,8 @@
 // lib/services/connection_status.dart
 import 'package:flutter/material.dart';
-// import '../models/config_model.dart';
-// import 'modbus_service.dart';
-// import 'modbus_rtu_service.dart';
-// import 'owen_cloud_service.dart';
 
 /// Единый активный канал связи.
-enum ActiveChannel { none, tcp, rtu, cloud }
+enum ActiveChannel { none, tcp, rtu, cloud, http }
 
 extension ActiveChannelX on ActiveChannel {
   String get label {
@@ -17,6 +13,8 @@ extension ActiveChannelX on ActiveChannel {
         return 'RTU (USB)';
       case ActiveChannel.cloud:
         return 'Owen Cloud';
+      case ActiveChannel.http:
+        return 'HTTP-сервер';
       case ActiveChannel.none:
         return 'Не подключено';
     }
@@ -30,6 +28,8 @@ extension ActiveChannelX on ActiveChannel {
         return Icons.usb;
       case ActiveChannel.cloud:
         return Icons.cloud;
+      case ActiveChannel.http:
+        return Icons.dns;
       case ActiveChannel.none:
         return Icons.wifi_off;
     }
@@ -40,6 +40,7 @@ extension ActiveChannelX on ActiveChannel {
       case ActiveChannel.tcp:
       case ActiveChannel.rtu:
       case ActiveChannel.cloud:
+      case ActiveChannel.http:
         return Colors.green;
       case ActiveChannel.none:
         return Colors.red;

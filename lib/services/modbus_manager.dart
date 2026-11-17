@@ -8,6 +8,7 @@ import 'modbus_rtu_service.dart';
 import 'logger_service.dart';
 import 'owen_cloud_service.dart';
 import 'connection_status.dart';
+import 'http_modbus_service.dart';
 
 /// Менеджер для работы с Modbus (автоматически выбирает TCP или RTU)
 class ModbusManager {
@@ -29,12 +30,15 @@ class ModbusManager {
     final modbus = Provider.of<ModbusService>(context, listen: false);
     final rtu = Provider.of<ModbusRtuService>(context, listen: false);
     final cloud = Provider.of<OwenCloudService>(context, listen: false);
+    final http = Provider.of<HttpModbusService>(context, listen: false);
 
     switch (config.connectionType) {
       case 'cloud':
         return cloud;
       case 'rtu':
         return rtu;
+      case 'http':
+        return http;
       case 'tcp':
       default:
         return modbus;
@@ -46,6 +50,7 @@ class ModbusManager {
       case ActiveChannel.cloud:
       case ActiveChannel.rtu:
       case ActiveChannel.tcp:
+      case ActiveChannel.http:
         return true;
       case ActiveChannel.none:
         return false;
@@ -60,8 +65,10 @@ class ModbusManager {
     final modbus = Provider.of<ModbusService>(context, listen: false);
     final rtu = Provider.of<ModbusRtuService>(context, listen: false);
     final cloud = Provider.of<OwenCloudService>(context, listen: false);
+    final http = Provider.of<HttpModbusService>(context, listen: false);
 
     if (config.connectionType == 'cloud') return cloud.lastError;
+    if (config.connectionType == 'http') return http.lastError;
     if (rtu.connected && rtu.lastError.isNotEmpty) return rtu.lastError;
     if (modbus.connected && modbus.lastError.isNotEmpty) {
       return modbus.lastError;
@@ -74,8 +81,10 @@ class ModbusManager {
     final modbus = Provider.of<ModbusService>(context, listen: false);
     final rtu = Provider.of<ModbusRtuService>(context, listen: false);
     final cloud = Provider.of<OwenCloudService>(context, listen: false);
+    final http = Provider.of<HttpModbusService>(context, listen: false);
 
     if (config.connectionType == 'cloud') return cloud.registerCache;
+    if (config.connectionType == 'http') return http.registerCache;
     if (rtu.connected && rtu.registerCache.isNotEmpty) return rtu.registerCache;
     return modbus.registerCache;
   }
@@ -87,10 +96,13 @@ class ModbusManager {
     final modbus = Provider.of<ModbusService>(context, listen: false);
     final rtu = Provider.of<ModbusRtuService>(context, listen: false);
     final cloud = Provider.of<OwenCloudService>(context, listen: false);
+    final http = Provider.of<HttpModbusService>(context, listen: false);
 
     if (cloud.connected) return ActiveChannel.cloud;
+    if (http.connected) return ActiveChannel.http;
     if (rtu.connected) return ActiveChannel.rtu;
     if (modbus.connected) return ActiveChannel.tcp;
+
     return ActiveChannel.none;
   }
 
@@ -446,8 +458,10 @@ class ModbusManager {
     final rtu = Provider.of<ModbusRtuService>(context, listen: false);
     final modbus = Provider.of<ModbusService>(context, listen: false);
     final cloud = Provider.of<OwenCloudService>(context, listen: false);
+    final http = Provider.of<HttpModbusService>(context, listen: false);
 
     if (cloud.connected) await cloud.disconnect();
+    if (http.connected) await http.disconnect();
     if (rtu.connected) await rtu.disconnect();
     if (modbus.connected) modbus.disconnect();
   }

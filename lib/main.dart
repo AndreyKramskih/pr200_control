@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:provider/provider.dart';
 import 'models/config_model.dart';
+import 'models/http_config.dart';
 import 'providers/theme_provider.dart';
 import 'services/modbus_service.dart';
 import 'services/modbus_rtu_service.dart';
@@ -19,6 +20,7 @@ import 'screens/load_config_screen.dart';
 import 'screens/pin_screen.dart';
 import 'services/logger_service.dart';
 import 'services/owen_cloud_service.dart';
+import 'services/http_modbus_service.dart';
 import 'services/alarm_monitor.dart';
 
 void main() {
@@ -77,6 +79,7 @@ class MyAppState extends State<MyApp> {
   bool _isPinVerified = false;
   bool _isPinRequired = false;
   late OwenCloudService _cloudService;
+  late HttpModbusService _httpService;
 
   // ✅ Метод для обновления конфигурации
   void updateConfig(ConfigModel newConfig) {
@@ -93,6 +96,7 @@ class MyAppState extends State<MyApp> {
     _modbusService = ModbusService();
     _modbusRtuService = ModbusRtuService();
     _cloudService = OwenCloudService();
+    _httpService = HttpModbusService();
 
     // Один вызов последовательной инициализации
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -102,6 +106,7 @@ class MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    _httpService.dispose();
     LoggerService().dispose();
     super.dispose();
   }
@@ -184,6 +189,9 @@ class MyAppState extends State<MyApp> {
         });
       }
 
+      // ✅ Автоподключение запускаем в фоне, чтобы не блокировать UI
+      //    (иначе Owen Cloud с таймаутом 15с вешает главный поток → ANR)
+      //Future.microtask(() => _autoConnect());
       await _autoConnect();
     } catch (e) {
       LoggerService().log(
@@ -204,7 +212,8 @@ class MyAppState extends State<MyApp> {
     // ✅ Защита от повторного подключения
     if (_modbusService.connected ||
         _modbusRtuService.connected ||
-        _cloudService.connected) {
+        _cloudService.connected ||
+        _httpService.connected) {
       LoggerService().log('ℹ️ Уже подключено, пропускаем автоподключение');
       return;
     }
@@ -215,6 +224,8 @@ class MyAppState extends State<MyApp> {
       await _autoConnectRtu(config);
     } else if (config.connectionType == 'cloud') {
       await _autoConnectCloud(config);
+    } else if (config.connectionType == 'http') {
+      await _autoConnectHttp(config);
     } else {
       await _autoConnectTcp(config);
     }
@@ -279,6 +290,40 @@ class MyAppState extends State<MyApp> {
     } catch (e) {
       LoggerService().log(
         '❌ Ошибка автоподключения Owen Cloud: $e',
+        level: LogLevel.error,
+      );
+    }
+  }
+
+  Future<void> _autoConnectHttp(ConfigModel config) async {
+    final http = config.httpConfig;
+    if (http == null || !http.hasCredentials) {
+      LoggerService().log('⚠️ HTTP: нет baseUrl/API-Key в конфиге');
+      return;
+    }
+
+    try {
+      final ok = await _httpService.connect(
+        baseUrl: http.baseUrl,
+        apiKey: http.apiKey,
+        cabinetId: http.cabinetId.isEmpty ? null : http.cabinetId,
+        isMaster: http.isMaster,
+        cachedTagMap: http.tagMapCache,
+      );
+      if (ok) {
+        // Обновляем кэш карты в конфиге — пригодится при следующем старте
+        http.tagMapCache = Map<String, TagInfo>.from(_httpService.tagMap);
+        http.cabinetId = _httpService.cabinetId;
+        LoggerService().log('✅ HTTP автоподключение успешно');
+      } else {
+        LoggerService().log(
+          '❌ HTTP автоподключение: ${_httpService.lastError}',
+          level: LogLevel.error,
+        );
+      }
+    } catch (e) {
+      LoggerService().log(
+        '❌ Ошибка автоподключения HTTP: $e',
         level: LogLevel.error,
       );
     }
@@ -362,6 +407,7 @@ class MyAppState extends State<MyApp> {
         ),
         ChangeNotifierProvider<ThemeProvider>.value(value: _themeProvider),
         ChangeNotifierProvider<OwenCloudService>.value(value: _cloudService),
+        ChangeNotifierProvider<HttpModbusService>.value(value: _httpService),
         ChangeNotifierProvider<AlarmMonitor>(
           create: (ctx) {
             final monitor = AlarmMonitor(ctx);

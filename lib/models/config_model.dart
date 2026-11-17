@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'owen_cloud_config.dart';
+import 'http_config.dart';
 
 class ConfigModel {
   final String projectName;
@@ -8,7 +9,8 @@ class ConfigModel {
   final ConnectionConfig connection;
   String connectionType; // 'tcp' | 'rtu' | 'cloud'
   RtuConfig? rtuConfig; // ✅ Настройки RTU
-  OwenCloudConfig? cloudConfig; // ← НОВОЕ
+  OwenCloudConfig? cloudConfig; // ← Cloud
+  HttpConfig? httpConfig; // ← HTTP (свой сервер)
   /// Путь к папке с документами проекта.
   /// null — пользователь ещё не выбрал папку.
   String? materialsPath;
@@ -20,7 +22,8 @@ class ConfigModel {
     required this.connection,
     this.connectionType = 'tcp', // ✅ По умолчанию TCP
     this.rtuConfig,
-    this.cloudConfig, // ← НОВОЕ
+    this.cloudConfig,
+    this.httpConfig,
     this.materialsPath,
   });
 
@@ -43,7 +46,10 @@ class ConfigModel {
               json['cloud_config'] as Map<String, dynamic>,
             )
           : null,
-      materialsPath: json['materials_path']?.toString(), // ← НОВОЕ
+      httpConfig: json['http_config'] != null
+          ? HttpConfig.fromJson(json['http_config'] as Map<String, dynamic>)
+          : null,
+      materialsPath: json['materials_path']?.toString(),
     );
   }
 
@@ -68,8 +74,9 @@ class ConfigModel {
     'connection_type': connectionType,
     if (rtuConfig != null) 'rtu_config': rtuConfig!.toJson(),
     if (cloudConfig != null) 'cloud_config': cloudConfig!.toJson(),
+    if (httpConfig != null) 'http_config': httpConfig!.toJson(),
     if (materialsPath != null && materialsPath!.isNotEmpty)
-      'materials_path': materialsPath, // ← НОВОЕ
+      'materials_path': materialsPath,
   };
 
   SystemConfig? getSystem(String id) => systems[id];
@@ -324,6 +331,7 @@ class ItemConfig {
   final bool? isSetpoint;
   final String? icon;
   final bool? readonly;
+  final bool? log; // ← пишется ли параметр в архив (из карты шкафа HTTP)
 
   ItemConfig({
     required this.name,
@@ -340,6 +348,7 @@ class ItemConfig {
     this.isSetpoint,
     this.icon,
     this.readonly,
+    this.log,
   });
 
   factory ItemConfig.fromJson(Map<String, dynamic> json) {
@@ -358,6 +367,7 @@ class ItemConfig {
       isSetpoint: json['is_setpoint'] as bool?,
       icon: json['icon']?.toString(),
       readonly: json['readonly'] as bool?,
+      log: json['log'] as bool?,
     );
   }
 
@@ -395,6 +405,7 @@ class ItemConfig {
     if (isSetpoint != null) 'is_setpoint': isSetpoint,
     if (icon != null) 'icon': icon,
     if (readonly != null) 'readonly': readonly,
+    if (log != null) 'log': log,
   };
 
   String getStateText(dynamic value) {
