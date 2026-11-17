@@ -890,10 +890,14 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                       subtitle: Text(
                         isCloud
                             ? 'Таблица из Owen Cloud'
-                            : 'Доступно только в Owen Cloud',
+                            : isHttp
+                            ? 'Таблица из HTTP-сервера'
+                            : 'Доступно в Cloud или HTTP',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isCloud ? Colors.green : Colors.orange,
+                          color: (isCloud || isHttp)
+                              ? Colors.green
+                              : Colors.orange,
                         ),
                       ),
                       trailing: Icon(
@@ -902,7 +906,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                             ? Colors.grey[400]
                             : Colors.teal,
                       ),
-                      onTap: isCloud
+                      onTap: (isCloud || isHttp)
                           ? () {
                               Navigator.push(
                                 context,

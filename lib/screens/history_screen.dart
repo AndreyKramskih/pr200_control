@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/config_model.dart';
 import '../services/owen_cloud_service.dart';
 import '../services/logger_service.dart';
+import '../services/http_modbus_service.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -115,7 +116,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
 
     final cloud = Provider.of<OwenCloudService>(context, listen: false);
-    if (!cloud.connected) {
+    final http = Provider.of<HttpModbusService>(context, listen: false);
+    final config = Provider.of<ConfigModel>(context, listen: false);
+
+    final useHttp = config.connectionType == 'http';
+
+    if (useHttp && !http.connected) {
+      setState(() => _status = 'История доступна только при подключении HTTP');
+      return;
+    }
+    if (!useHttp && !cloud.connected) {
       setState(() => _status = 'История доступна только в Owen Cloud');
       return;
     }
@@ -128,12 +138,26 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     try {
       final addresses = _selectedItems.map((e) => e.address).toList();
-      final result = await cloud.readHistory(
-        addresses: addresses,
-        from: _from,
-        to: _to,
-      );
+      final Map<int, List<Map<String, dynamic>>> result;
 
+      if (useHttp) {
+        result = await http.readHistory(
+          addresses: addresses,
+          from: _from,
+          to: _to,
+          onProgress: (received, total) {
+            if (mounted) {
+              setState(() => _status = 'Загрузка... $received точек');
+            }
+          },
+        );
+      } else {
+        result = await cloud.readHistory(
+          addresses: addresses,
+          from: _from,
+          to: _to,
+        );
+      }
       if (!mounted) return;
 
       setState(() {

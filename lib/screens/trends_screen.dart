@@ -8,6 +8,7 @@ import '../services/logger_service.dart';
 import '../services/owen_cloud_service.dart';
 import '../services/modbus_service.dart';
 import '../services/modbus_rtu_service.dart';
+import '../services/http_modbus_service.dart';
 
 class TrendsScreen extends StatefulWidget {
   const TrendsScreen({super.key});
@@ -38,7 +39,9 @@ class _TrendsScreenState extends State<TrendsScreen> {
     final m = context.watch<OwenCloudService>();
     final r = context.watch<ModbusRtuService>();
     final t = context.watch<ModbusService>();
+    final h = context.watch<HttpModbusService>();
     if (m.connected) return 'cloud';
+    if (h.connected) return 'http';
     if (r.connected) return 'rtu';
     if (t.connected) return 'tcp';
     return 'none';
@@ -356,6 +359,8 @@ class _TrendsScreenState extends State<TrendsScreen> {
                   connected
                       ? (connectionType == 'cloud'
                             ? Icons.cloud
+                            : connectionType == 'http'
+                            ? Icons.dns
                             : (connectionType == 'rtu'
                                   ? Icons.usb
                                   : Icons.wifi))
@@ -368,6 +373,8 @@ class _TrendsScreenState extends State<TrendsScreen> {
                   connected
                       ? (connectionType == 'cloud'
                             ? 'Owen Cloud'
+                            : connectionType == 'http'
+                            ? 'HTTP-сервер'
                             : (connectionType == 'rtu'
                                   ? 'RTU (USB)'
                                   : 'TCP/IP'))
@@ -390,7 +397,11 @@ class _TrendsScreenState extends State<TrendsScreen> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    connectionType == 'rtu' ? 'USB' : 'WiFi',
+                    connectionType == 'rtu'
+                        ? 'USB'
+                        : connectionType == 'http'
+                        ? 'HTTP'
+                        : 'WiFi',
                     style: TextStyle(
                       fontSize: 10,
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
