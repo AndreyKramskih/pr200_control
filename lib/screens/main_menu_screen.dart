@@ -20,6 +20,7 @@ import '../screens/history_screen.dart';
 import '../services/logger_service.dart';
 import 'materials_screen.dart';
 import '../services/alarm_monitor.dart';
+import '../services/http_modbus_service.dart';
 
 class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key});
@@ -214,15 +215,19 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     final modbus = context.watch<ModbusService>();
     final rtuService = context.watch<ModbusRtuService>();
     final cloudService = context.watch<OwenCloudService>();
+    final httpService = context.watch<HttpModbusService>();
 
     // Статус вычисляется напрямую, каждый билд
     final bool isCloud = cloudService.connected;
-    final bool isRtu = !isCloud && rtuService.connected;
-    final bool isTcp = !isCloud && !isRtu && modbus.connected;
-    final bool isConnected = isCloud || isRtu || isTcp;
+    final bool isHttp = !isCloud && httpService.connected;
+    final bool isRtu = !isCloud && !isHttp && rtuService.connected;
+    final bool isTcp = !isCloud && !isHttp && !isRtu && modbus.connected;
+    final bool isConnected = isCloud || isHttp || isRtu || isTcp;
 
     final ActiveChannel channel = isCloud
         ? ActiveChannel.cloud
+        : isHttp
+        ? ActiveChannel.http
         : isRtu
         ? ActiveChannel.rtu
         : isTcp
@@ -232,6 +237,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     // Текст и иконка статуса
     final String statusText = isCloud
         ? 'Подключено (Cloud)'
+        : isHttp
+        ? 'Подключено (HTTP)'
         : isRtu
         ? 'Подключено (USB)'
         : isTcp
@@ -240,6 +247,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     final Color statusColor = isConnected ? Colors.green : Colors.red;
     final String connectionInfo = isCloud
         ? 'ID ${config.cloudConfig?.deviceId ?? "?"}'
+        : isHttp
+        ? '${httpService.cabinetId} @ ${httpService.baseUrl}'
         : isRtu
         ? rtuService.portName
         : isTcp
@@ -639,6 +648,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                       subtitle: Text(
                         isCloud
                             ? 'Подключено через Owen Cloud'
+                            : isHttp
+                            ? 'Подключено через HTTP-сервер'
                             : isRtu
                             ? 'Подключено по USB'
                             : isTcp
@@ -1039,6 +1050,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
               'Канал связи',
               config.connectionType == 'cloud'
                   ? 'Owen Cloud'
+                  : config.connectionType == 'http'
+                  ? 'HTTP-сервер (${config.httpConfig?.cabinetId ?? "?"})'
                   : config.connectionType == 'rtu'
                   ? 'USB (RTU)'
                   : 'TCP/IP',
@@ -1236,10 +1249,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     final modbus = Provider.of<ModbusService>(context, listen: false);
     final rtuService = Provider.of<ModbusRtuService>(context, listen: false);
     final cloud = Provider.of<OwenCloudService>(context, listen: false);
+    final http = Provider.of<HttpModbusService>(context, listen: false);
     final config = Provider.of<ConfigModel>(context, listen: false);
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     final channel = ModbusManager(context).activeChannel;
     final isCloud = channel == ActiveChannel.cloud;
+    final isHttp = channel == ActiveChannel.http;
     final isRtu = channel == ActiveChannel.rtu;
 
     showDialog(
@@ -1251,68 +1266,105 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
             : Colors.white,
         content: SizedBox(
           width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildDebugRow(
-                'Активный канал',
-                ModbusManager(context).activeChannel.label,
-              ),
-              _buildDebugRow(
-                'Статус',
-                isRtu
-                    ? (rtuService.connected ? 'Подключено' : 'Не подключено')
-                    : (modbus.connected ? 'Подключено' : 'Не подключено'),
-              ),
-              const Divider(),
-              if (isCloud) ...[
+          child: SingleChildScrollView(
+            // <--- ДОБАВЛЕНА ПРОКРУТКА
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 _buildDebugRow(
-                  'Owen Cloud',
-                  cloud.connected ? 'Подключено' : 'Отключено',
-                ),
-                _buildDebugRow('Device ID', cloud.deviceId?.toString() ?? '—'),
-                _buildDebugRow(
-                  'Параметров в кэше',
-                  cloud.paramIdCache.length.toString(),
+                  'Активный канал',
+                  ModbusManager(context).activeChannel.label,
                 ),
                 _buildDebugRow(
-                  'Токен',
-                  cloud.token != null
-                      ? '${cloud.token!.substring(0, 8)}...'
-                      : '—',
+                  'Статус',
+                  isRtu
+                      ? (rtuService.connected ? 'Подключено' : 'Не подключено')
+                      : isHttp
+                      ? (http.connected ? 'Подключено' : 'Не подключено')
+                      : (modbus.connected ? 'Подключено' : 'Не подключено'),
                 ),
-              ] else if (isRtu) ...[
-                _buildDebugRow('Порт', rtuService.portName),
-                _buildDebugRow('Скорость', '${rtuService.baudRate} bps'),
-                _buildDebugRow('Slave ID', rtuService.slaveId.toString()),
-              ] else ...[
-                _buildDebugRow('IP', config.modbusServer.ip),
-                _buildDebugRow('Порт', config.modbusServer.port.toString()),
+                const Divider(),
+                if (isCloud) ...[
+                  _buildDebugRow(
+                    'Owen Cloud',
+                    cloud.connected ? 'Подключено' : 'Отключено',
+                  ),
+                  _buildDebugRow(
+                    'Device ID',
+                    cloud.deviceId?.toString() ?? '—',
+                  ),
+                  _buildDebugRow(
+                    'Параметров в кэше',
+                    cloud.paramIdCache.length.toString(),
+                  ),
+                  _buildDebugRow(
+                    'Токен',
+                    cloud.token != null
+                        ? '${cloud.token!.substring(0, 8)}...'
+                        : '—',
+                  ),
+                ] else if (isHttp) ...[
+                  _buildDebugRow(
+                    'HTTP',
+                    http.connected ? 'Подключено' : 'Отключено',
+                  ),
+                  _buildDebugRow('Base URL', http.baseUrl),
+                  _buildDebugRow('Шкаф', http.cabinetId),
+                  _buildDebugRow(
+                    'Online',
+                    http.isCabinetOnline ? '✅ да' : '❌ нет',
+                  ),
+                  _buildDebugRow(
+                    'Тегов в карте',
+                    http.tagMap.length.toString(),
+                  ),
+                  _buildDebugRow(
+                    'В архиве (log:true)',
+                    http.archiveTags.length.toString(),
+                  ),
+                  _buildDebugRow(
+                    'Последний ts',
+                    http.lastServerTs?.toIso8601String() ?? '—',
+                  ),
+                ] else if (isRtu) ...[
+                  _buildDebugRow('Порт', rtuService.portName),
+                  _buildDebugRow('Скорость', '${rtuService.baudRate} bps'),
+                  _buildDebugRow('Slave ID', rtuService.slaveId.toString()),
+                ] else ...[
+                  _buildDebugRow('IP', config.modbusServer.ip),
+                  _buildDebugRow('Порт', config.modbusServer.port.toString()),
+                  _buildDebugRow(
+                    'Slave ID',
+                    config.modbusServer.slaveId.toString(),
+                  ),
+                ],
+                _buildDebugRow('Таймаут', '${config.modbusServer.timeout}с'),
+                const Divider(),
+                _buildDebugRow('Систем', config.systems.length.toString()),
                 _buildDebugRow(
-                  'Slave ID',
-                  config.modbusServer.slaveId.toString(),
+                  'Последняя ошибка',
+                  isHttp
+                      ? (http.lastError.isNotEmpty ? http.lastError : 'Нет')
+                      : isRtu
+                      ? (rtuService.lastError.isNotEmpty
+                            ? rtuService.lastError
+                            : 'Нет')
+                      : (modbus.lastError.isNotEmpty
+                            ? modbus.lastError
+                            : 'Нет'),
+                ),
+                const Divider(),
+                _buildDebugRow(
+                  'Размер кеша',
+                  isHttp
+                      ? http.registerCache.length.toString()
+                      : isRtu
+                      ? rtuService.registerCache.length.toString()
+                      : modbus.registerCache.length.toString(),
                 ),
               ],
-              _buildDebugRow('Таймаут', '${config.modbusServer.timeout}с'),
-              const Divider(),
-              _buildDebugRow('Систем', config.systems.length.toString()),
-              _buildDebugRow(
-                'Последняя ошибка',
-                isRtu
-                    ? (rtuService.lastError.isNotEmpty
-                          ? rtuService.lastError
-                          : 'Нет')
-                    : (modbus.lastError.isNotEmpty ? modbus.lastError : 'Нет'),
-              ),
-              const Divider(),
-              _buildDebugRow(
-                'Размер кеша',
-                isRtu
-                    ? rtuService.registerCache.length.toString()
-                    : modbus.registerCache.length.toString(),
-              ),
-            ],
+            ),
           ),
         ),
         actions: [

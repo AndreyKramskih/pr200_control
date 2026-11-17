@@ -302,6 +302,8 @@ class HttpModbusService extends ChangeNotifier {
     _cabinetsRaw = raw;
     _cabinetsFetchedAt = DateTime.now();
     _updateCabinetState(raw);
+
+    _lastError = ''; // <--- ВСТАВИТЬ ВОТ СЮДА (перед return raw)
     return raw;
   }
 
@@ -796,6 +798,7 @@ class HttpModbusService extends ChangeNotifier {
         );
         return null;
       }
+      _lastError = ''; // ← сбрасываем прошлую ошибку при успехе
       return decoded;
     } on TimeoutException {
       _lastError = 'Таймаут запроса ($errorContext)';
@@ -826,6 +829,7 @@ class HttpModbusService extends ChangeNotifier {
           .timeout(_httpTimeout);
 
       if (resp.statusCode == 200) {
+        _lastError = ''; // ← сбрасываем прошлую ошибку при успехе
         return true;
       }
 
