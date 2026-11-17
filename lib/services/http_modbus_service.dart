@@ -191,6 +191,45 @@ class HttpModbusService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Запрашивает список шкафов без полного подключения.
+  /// Используется в экране настройки для мастер-ключа.
+  Future<List<String>> fetchCabinetsList({
+    required String baseUrl,
+    required String apiKey,
+  }) async {
+    final normalized = _normalizeBaseUrl(baseUrl);
+    final uri = Uri.parse('$normalized/api/cabinets');
+
+    try {
+      final resp = await _http
+          .get(
+            uri,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'X-API-Key': apiKey.trim(),
+            },
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (resp.statusCode != 200) {
+        LoggerService().log(
+          '❌ fetchCabinetsList: HTTP ${resp.statusCode}',
+          level: LogLevel.error,
+        );
+        return [];
+      }
+
+      final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
+      if (decoded is Map<String, dynamic>) {
+        return decoded.keys.toList();
+      }
+      return [];
+    } catch (e) {
+      LoggerService().log('❌ fetchCabinetsList: $e', level: LogLevel.error);
+      return [];
+    }
+  }
+
   // ==================== КАРТА ТЕГОВ ====================
 
   /// Принудительно перечитать карту шкафа.
@@ -489,6 +528,13 @@ class HttpModbusService extends ChangeNotifier {
       }
     }
     return active;
+  }
+
+  /// Возвращает список доступных шкафов (ключи из `/api/cabinets`).
+  Future<List<String>> getCabinets() async {
+    final raw = await _fetchCabinets(force: true);
+    if (raw == null) return [];
+    return raw.keys.toList();
   }
 
   // ==================== ИСТОРИЯ (АРХИВ) ====================

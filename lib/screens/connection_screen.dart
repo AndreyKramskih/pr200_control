@@ -12,6 +12,8 @@ import '../services/logger_service.dart';
 import '../services/config_manager.dart';
 import '../services/owen_cloud_service.dart';
 import 'cloud_connection_screen.dart';
+import 'http_connection_screen.dart';
+import '../services/http_modbus_service.dart';
 import '../services/connection_status.dart';
 
 class ConnectionScreen extends StatefulWidget {
@@ -77,6 +79,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
     // ✅ Загружаем тип подключения
     _connectionType = config.connectionType;
+
+    // ✅ HTTP: если это http, подтягиваем isMaster (для UI)
+    if (config.connectionType == 'http' && config.httpConfig != null) {
+      // Ничего не делаем, HttpConnectionScreen сам прочитает
+    }
 
     // ✅ Загружаем RTU настройки
     if (config.rtuConfig != null) {
@@ -183,6 +190,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         });
         LoggerService().log('❌ Ошибка сохранения: $e', level: LogLevel.error);
       }
+    } else if (_connectionType == 'http') {
+      // HTTP: сохраняем через HttpConnectionScreen
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const HttpConnectionScreen()),
+      );
     } else {
       // RTU
       if (_selectedDevice == null) {
@@ -296,6 +310,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       await cloudService.disconnect();
     }
 
+    final httpService = Provider.of<HttpModbusService>(context, listen: false);
+    if (_connectionType != 'http' && httpService.connected) {
+      LoggerService().log('🔄 Отключаем HTTP перед сменой канала');
+      await httpService.disconnect();
+    }
+
     if (_connectionType == 'tcp') {
       final ip = _ipController.text.trim();
       final port = int.tryParse(_portController.text) ?? 502;
@@ -348,6 +368,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
           _statusColor = Colors.red;
         });
       }
+    } else if (_connectionType == 'http') {
+      // Открываем экран HTTP
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const HttpConnectionScreen()),
+      );
     } else {
       // RTU
       if (_selectedDevice == null) {
@@ -472,6 +499,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     if (_connectionType == 'tcp') {
       final modbus = Provider.of<ModbusService>(context, listen: false);
       modbus.disconnect();
+    } else if (_connectionType == 'http') {
+      final httpService = Provider.of<HttpModbusService>(
+        context,
+        listen: false,
+      );
+      await httpService.disconnect();
     } else {
       final rtuService = Provider.of<ModbusRtuService>(context, listen: false);
       await rtuService.disconnect();
@@ -560,6 +593,24 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     );
                   },
                 ),
+                RadioListTile<String>(
+                  title: const Text('HTTP-сервер (телеметрия)'),
+                  subtitle: const Text('Собственный сервер ПР200'),
+                  value: 'http',
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.dns, color: Colors.teal),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _connectionType = v);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const HttpConnectionScreen(),
+                      ),
+                    );
+                  },
+                ),
                 if (_connectionType == 'rtu') ...[
                   const Divider(),
                   _buildRtuControls(),
@@ -583,6 +634,32 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                               context,
                               MaterialPageRoute(
                                 builder: (_) => const CloudConnectionScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_connectionType == 'http')
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Для настройки HTTP-сервера нажмите на пункт выше',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.open_in_new),
+                          label: const Text('Открыть экран HTTP'),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const HttpConnectionScreen(),
                               ),
                             );
                           },
