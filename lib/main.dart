@@ -330,9 +330,17 @@ class MyAppState extends State<MyApp> {
   }
 
   Future<void> _autoConnectTcp(ConfigModel config) async {
+    final ip = config.modbusServer.ip.trim();
+    if (ip.isEmpty) {
+      LoggerService().log(
+        '⚠️ TCP: IP не задан, пропускаем автоподключение',
+        level: LogLevel.warning,
+      );
+      return;
+    }
     try {
       await _modbusService.connect(
-        config.modbusServer.ip,
+        ip,
         port: config.modbusServer.port,
         slaveId: config.modbusServer.slaveId,
         timeout: config.modbusServer.timeout,

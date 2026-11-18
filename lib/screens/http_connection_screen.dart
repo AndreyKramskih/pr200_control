@@ -23,15 +23,15 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
   final _apiKeyCtrl = TextEditingController();
   final _cabinetIdCtrl = TextEditingController();
 
-  bool _isMaster = false;
+  //bool _isMaster = false;
   bool _loadingCabinets = false;
   bool _connecting = false;
   bool _saving = false;
   String _status = '';
   Color _statusColor = Colors.grey;
 
-  List<String> _availableCabinets = [];
-  String? _selectedCabinet;
+  //List<String> _availableCabinets = [];
+  //String? _selectedCabinet;
   Map<String, TagInfo> _previewTags = {};
   bool _showTags = false;
 
@@ -43,7 +43,6 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
     if (http != null) {
       _urlCtrl.text = http.baseUrl;
       _apiKeyCtrl.text = http.apiKey;
-      _isMaster = http.isMaster;
       _cabinetIdCtrl.text = http.cabinetId;
     }
   }
@@ -77,8 +76,8 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
 
     setState(() {
       _loadingCabinets = true;
-      _availableCabinets = [];
-      _selectedCabinet = null;
+      //_availableCabinets = [];
+      //_selectedCabinet = null;
     });
 
     final service = Provider.of<HttpModbusService>(context, listen: false);
@@ -90,11 +89,11 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
 
     setState(() {
       _loadingCabinets = false;
-      _availableCabinets = cabinets;
-      if (cabinets.length == 1) {
-        _selectedCabinet = cabinets.first;
-        _cabinetIdCtrl.text = cabinets.first;
-      }
+      // _availableCabinets = cabinets;
+      // if (cabinets.length == 1) {
+      //   _selectedCabinet = cabinets.first;
+      //   _cabinetIdCtrl.text = cabinets.first;
+      // }
       if (cabinets.isEmpty) {
         _setStatus('⚠️ Шкафы не найдены (проверьте ключ)', Colors.orange);
       } else {
@@ -111,10 +110,6 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
 
     if (url.isEmpty || key.isEmpty) {
       _setStatus('❌ Введите Base URL и API-Key', Colors.red);
-      return;
-    }
-    if (_isMaster && cabId.isEmpty) {
-      _setStatus('❌ При мастер-ключе выберите шкаф', Colors.red);
       return;
     }
 
@@ -137,7 +132,6 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
       baseUrl: url,
       apiKey: key,
       cabinetId: cabId.isEmpty ? null : cabId,
-      isMaster: _isMaster,
     );
 
     if (!mounted) return;
@@ -182,7 +176,6 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
       baseUrl: url,
       apiKey: key,
       cabinetId: cabId,
-      isMaster: _isMaster,
       tagMapCache: service.tagMap,
     );
     config.connectionType = 'http';
@@ -275,51 +268,15 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      CheckboxListTile(
-                        title: const Text('Использовать мастер-ключ'),
-                        subtitle: const Text(
-                          'Доступ ко всем шкафам, загрузка новых карт',
+                      TextField(
+                        controller: _cabinetIdCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'ID шкафа (опционально)',
+                          hintText: 'определяется автоматически по ключу',
+                          prefixIcon: Icon(Icons.storage),
+                          border: OutlineInputBorder(),
                         ),
-                        value: _isMaster,
-                        onChanged: (v) {
-                          setState(() => _isMaster = v ?? false);
-                        },
-                        contentPadding: EdgeInsets.zero,
                       ),
-                      if (_isMaster) ...[
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedCabinet,
-                          decoration: const InputDecoration(
-                            labelText: 'Шкаф',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: _availableCabinets.map((id) {
-                            return DropdownMenuItem<String>(
-                              value: id,
-                              child: Text(id),
-                            );
-                          }).toList(),
-                          onChanged: (v) {
-                            setState(() {
-                              _selectedCabinet = v;
-                              _cabinetIdCtrl.text = v ?? '';
-                            });
-                          },
-                        ),
-                      ] else ...[
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _cabinetIdCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'ID шкафа (опционально)',
-                            hintText:
-                                'если оставить пустым, сервер определит автоматически',
-                            prefixIcon: Icon(Icons.storage),
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -431,8 +388,8 @@ class _HttpConnectionScreenState extends State<HttpConnectionScreen> {
                     _apiKeyCtrl.clear();
                     _cabinetIdCtrl.clear();
                     setState(() {
-                      _availableCabinets = [];
-                      _selectedCabinet = null;
+                      // _availableCabinets = [];
+                      // _selectedCabinet = null;
                       _setStatus('✅ Вы вышли из HTTP', Colors.green);
                     });
                   }

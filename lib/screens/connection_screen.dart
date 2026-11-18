@@ -436,13 +436,65 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   Future<void> _testConnection(BuildContext context) async {
-    if (_connectionType == 'tcp') {
-      // ... существующий код без изменений ...
-    } else {
-      // RTU тест
-      final rtuService = Provider.of<ModbusRtuService>(context, listen: false);
-      final modbus = Provider.of<ModbusService>(context, listen: false);
+    final modbus = Provider.of<ModbusService>(context, listen: false);
+    final rtuService = Provider.of<ModbusRtuService>(context, listen: false);
 
+    if (_connectionType == 'tcp') {
+      final ip = _ipController.text.trim();
+      final port = int.tryParse(_portController.text) ?? 502;
+      final slaveId = int.tryParse(_slaveController.text) ?? 1;
+      final timeout = int.tryParse(_timeoutController.text) ?? 3;
+
+      if (ip.isEmpty) {
+        setState(() {
+          _status = '❌ Введите IP адрес';
+          _statusColor = Colors.red;
+        });
+        return;
+      }
+
+      setState(() {
+        _status = 'Проверка TCP...';
+        _statusColor = Colors.orange;
+        _isTesting = true;
+      });
+
+      try {
+        // Отключаем RTU, если он был активен, чтобы не мешал
+        if (rtuService.connected) {
+          await rtuService.disconnect();
+        }
+
+        final success = await modbus.connect(
+          ip,
+          port: port,
+          slaveId: slaveId,
+          timeout: timeout,
+        );
+
+        setState(() {
+          _isTesting = false;
+          if (success) {
+            _status = '✅ TCP устройство доступно';
+            _statusColor = Colors.green;
+            // Отключаемся после успешного теста, чтобы не держать сокет
+            modbus.disconnect();
+          } else {
+            _status = '❌ Ошибка TCP: ${modbus.lastError}';
+            _statusColor = Colors.red;
+          }
+        });
+        LoggerService().log('TCP тест: $success');
+      } catch (e) {
+        setState(() {
+          _isTesting = false;
+          _status = '❌ Ошибка: $e';
+          _statusColor = Colors.red;
+        });
+        LoggerService().log('❌ TCP тест ошибка: $e', level: LogLevel.error);
+      }
+    } else {
+      // RTU тест (у вас уже написан)
       if (_selectedDevice == null) {
         setState(() {
           _status = '❌ Выберите USB устройство';
@@ -487,7 +539,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       } catch (e) {
         setState(() {
           _isTesting = false;
-          _status = '❌ Ошибка: ${e.toString().substring(0, 80)}';
+          _status =
+              '❌ Ошибка: ${e.toString().substring(0, e.toString().length > 80 ? 80 : e.toString().length)}';
           _statusColor = Colors.red;
         });
         LoggerService().log('❌ RTU тест ошибка: $e', level: LogLevel.error);
@@ -855,9 +908,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final modbus = Provider.of<ModbusService>(context);
-    final rtuService = Provider.of<ModbusRtuService>(context);
-    final cloudService = Provider.of<OwenCloudService>(context);
+    // final modbus = Provider.of<ModbusService>(context);
+    // final rtuService = Provider.of<ModbusRtuService>(context);
+    // final cloudService = Provider.of<OwenCloudService>(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -865,8 +918,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     final modbusW = context.watch<ModbusService>();
     final rtuW = context.watch<ModbusRtuService>();
     final cloudW = context.watch<OwenCloudService>();
+    final httpW = context.watch<HttpModbusService>(); // <--- ДОБАВЛЕНО
+
     final activeChannel = cloudW.connected
         ? ActiveChannel.cloud
+        : httpW.connected
+        ? ActiveChannel
+              .http // <--- ИСПОЛЬЗУЕМ
         : rtuW.connected
         ? ActiveChannel.rtu
         : modbusW.connected
@@ -926,7 +984,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                             ? Icons.settings_ethernet
                             : _connectionType == 'rtu'
                             ? Icons.usb
-                            : Icons.cloud),
+                            : _connectionType == 'cloud'
+                            ? Icons.cloud
+                            : _connectionType == 'http'
+                            ? Icons.dns
+                            : Icons.settings_ethernet),
                   size: 48,
                   color: Colors.white,
                 ),
@@ -934,12 +996,17 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               const SizedBox(height: 24),
 
               // Заголовок
+              // Заголовок
               Text(
                 _connectionType == 'tcp'
                     ? 'Настройки Modbus TCP'
                     : _connectionType == 'rtu'
                     ? 'Настройки Modbus RTU (USB)'
-                    : 'Настройки Owen Cloud',
+                    : _connectionType == 'cloud'
+                    ? 'Настройки Owen Cloud'
+                    : _connectionType == 'http'
+                    ? 'Настройки HTTP-сервера'
+                    : 'Подключение к оборудованию',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -952,7 +1019,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     ? 'Введите параметры подключения к устройству'
                     : _connectionType == 'rtu'
                     ? 'Подключите USB-кабель к устройству'
-                    : 'Настройте подключение через Owen Cloud',
+                    : _connectionType == 'cloud'
+                    ? 'Настройте подключение через Owen Cloud'
+                    : _connectionType == 'http'
+                    ? 'Настройте подключение к собственному серверу телеметрии'
+                    : 'Выберите канал связи',
                 style: TextStyle(
                   fontSize: 14,
                   color: isDark ? Colors.grey[400] : Colors.black54,
@@ -1182,17 +1253,21 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     ),
                     if (isConnected) ...[
                       const SizedBox(width: 16),
-                      Text(
-                        activeChannel == ActiveChannel.tcp
-                            ? '${modbus.ip}:${modbus.port}'
-                            : activeChannel == ActiveChannel.rtu
-                            ? rtuService.portName
-                            : activeChannel == ActiveChannel.cloud
-                            ? 'ID ${cloudService.deviceId ?? "?"}'
-                            : '',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.grey[400] : Colors.grey,
+                      Expanded(
+                        child: Text(
+                          activeChannel == ActiveChannel.tcp
+                              ? '${modbusW.ip}:${modbusW.port}'
+                              : activeChannel == ActiveChannel.rtu
+                              ? rtuW.portName
+                              : activeChannel == ActiveChannel.cloud
+                              ? 'ID ${cloudW.deviceId ?? "?"}'
+                              : activeChannel == ActiveChannel.http
+                              ? '${httpW.cabinetId} @ ${httpW.baseUrl}'
+                              : '',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.grey[400] : Colors.grey,
+                          ),
                         ),
                       ),
                     ],

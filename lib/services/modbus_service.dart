@@ -31,6 +31,17 @@ class ModbusService extends ChangeNotifier {
     int slaveId = 1,
     int timeout = 3,
   }) async {
+    // ✅ Защита от пустого IP
+    if (ip.trim().isEmpty) {
+      _lastError = 'IP адрес не задан';
+      _connected = false;
+      LoggerService().log(
+        '❌ ModbusService.connect: пустой IP адрес',
+        level: LogLevel.warning,
+      );
+      notifyListeners();
+      return false;
+    }
     LoggerService().log('🔵 Попытка подключения к $ip:$port, slaveId=$slaveId');
 
     try {
