@@ -571,6 +571,9 @@ class _SubmenuScreenState extends State<SubmenuScreen> {
     if (!mounted || !_active) return;
 
     final config = Provider.of<ConfigModel>(context, listen: false);
+    if (config.connectionType == 'http') {
+      await Future.delayed(const Duration(milliseconds: 1000));
+    }
     final system = config.getSystem(widget.systemId);
     if (system == null) return;
 
@@ -1177,6 +1180,11 @@ class _SubmenuScreenState extends State<SubmenuScreen> {
       }
 
       if (success && mounted && _active) {
+        // Если это HTTP, даем серверу время обновить данные
+        final config = Provider.of<ConfigModel>(context, listen: false);
+        if (config.connectionType == 'http') {
+          await Future.delayed(const Duration(milliseconds: 1500));
+        }
         await _reloadSettings();
       }
     });

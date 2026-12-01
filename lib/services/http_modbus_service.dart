@@ -67,6 +67,11 @@ class HttpModbusService extends ChangeNotifier {
   final Map<int, int> _registerCache = {};
   final Map<int, double> _floatCache = {};
 
+  // Время последней успешной записи. Нужно, чтобы после записи
+  // принудительно запросить свежие данные с сервера, а не брать
+  // устаревший кэш (сервер опрашивает ПР200 раз в 1 сек).
+  DateTime _lastWriteTime = DateTime.fromMillisecondsSinceEpoch(0);
+
   // ==================== ГЕТТЕРЫ ====================
 
   bool get connected => _connected;
@@ -292,11 +297,30 @@ class HttpModbusService extends ChangeNotifier {
   /// Использует кэш TTL, если [force] == false.
   Future<Map<String, dynamic>?> _fetchCabinets({bool force = false}) async {
     final age = DateTime.now().difference(_cabinetsFetchedAt);
-    if (!force && _cabinetsRaw != null && age < _cabinetsCacheTtl) {
+
+    // Если недавно была запись, принудительно обновляем данные
+    // с сервера, так как ПР200 может ещё не успеть применить изменения
+    // (сервер опрашивает его раз в 1 секунду).
+    final timeSinceWrite = DateTime.now().difference(_lastWriteTime);
+    final forceAfterWrite = timeSinceWrite < const Duration(milliseconds: 1500);
+
+    if (!force &&
+        !forceAfterWrite &&
+        _cabinetsRaw != null &&
+        age < _cabinetsCacheTtl) {
       return _cabinetsRaw;
     }
 
-    final raw = await _getJson('/api/cabinets', errorContext: 'cabinets');
+    // Небольшая задержка, чтобы сервер успел опросить ПР200
+    if (forceAfterWrite && timeSinceWrite < const Duration(milliseconds: 500)) {
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+
+    final raw = await _getJson(
+      '/api/cabinets',
+      errorContext: 'cabinets',
+      forceRefresh: true,
+    );
     if (raw == null) return null;
 
     _cabinetsRaw = raw;
@@ -479,6 +503,7 @@ class HttpModbusService extends ChangeNotifier {
       _floatCache.remove(address);
       // Сбрасываем кэш /api/cabinets, чтобы следующее чтение увидело изменение
       _cabinetsFetchedAt = DateTime.fromMillisecondsSinceEpoch(0);
+      _lastWriteTime = DateTime.now(); // <--- ДОБАВИТЬ ЭТУ СТРОКУ
       LoggerService().log(
         '✅ HTTP: запись $address = $value '
         '(dtype=${isFloatTarget ? "float" : "word"})',
