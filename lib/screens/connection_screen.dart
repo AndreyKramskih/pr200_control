@@ -596,18 +596,38 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             const SizedBox(height: 8),
-            Column(
-              children: [
-                RadioGroup<String>(
-                  groupValue: _connectionType,
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _connectionType = v);
-                    if (v == 'rtu') {
-                      _scanUsbDevices();
-                    }
-                  },
-                  child: Row(
+            // ✅ ОДИН RadioGroup для всех 4 каналов
+            RadioGroup<String>(
+              groupValue: _connectionType,
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() => _connectionType = v);
+
+                // При выборе RTU сканируем USB
+                if (v == 'rtu') {
+                  _scanUsbDevices();
+                }
+
+                // При выборе Cloud или HTTP — переходим на их экраны
+                if (v == 'cloud') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CloudConnectionScreen(),
+                    ),
+                  );
+                } else if (v == 'http') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const HttpConnectionScreen(),
+                    ),
+                  );
+                }
+              },
+              child: Column(
+                children: [
+                  Row(
                     children: [
                       Expanded(
                         child: RadioListTile<String>(
@@ -627,101 +647,82 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                       ),
                     ],
                   ),
-                ),
-                RadioListTile<String>(
-                  title: const Text('Owen Cloud'),
-                  subtitle: const Text('Подключение через облако Owen'),
-                  value: 'cloud',
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.cloud, color: Colors.blue),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _connectionType = v);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const CloudConnectionScreen(),
-                      ),
-                    );
-                  },
-                ),
-                RadioListTile<String>(
-                  title: const Text('HTTP-сервер (телеметрия)'),
-                  subtitle: const Text('Собственный сервер ПР200'),
-                  value: 'http',
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.dns, color: Colors.teal),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _connectionType = v);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const HttpConnectionScreen(),
-                      ),
-                    );
-                  },
-                ),
-                if (_connectionType == 'rtu') ...[
-                  const Divider(),
-                  _buildRtuControls(),
+                  RadioListTile<String>(
+                    title: const Text('Owen Cloud'),
+                    subtitle: const Text('Подключение через облако Owen'),
+                    value: 'cloud',
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.cloud, color: Colors.blue),
+                  ),
+                  RadioListTile<String>(
+                    title: const Text('HTTP-сервер (телеметрия)'),
+                    subtitle: const Text('Собственный сервер ПР200'),
+                    value: 'http',
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.dns, color: Colors.teal),
+                  ),
                 ],
-                if (_connectionType == 'cloud')
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Для настройки Owen Cloud нажмите на пункт выше',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.open_in_new),
-                          label: const Text('Открыть экран Owen Cloud'),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const CloudConnectionScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                if (_connectionType == 'http')
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Для настройки HTTP-сервера нажмите на пункт выше',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.open_in_new),
-                          label: const Text('Открыть экран HTTP'),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const HttpConnectionScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+              ),
             ),
+            // Дальше идут подсказки для RTU, Cloud и HTTP
+            if (_connectionType == 'rtu') ...[
+              const Divider(),
+              _buildRtuControls(),
+            ],
+            if (_connectionType == 'cloud')
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Для настройки Owen Cloud нажмите на пункт выше',
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Открыть экран Owen Cloud'),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CloudConnectionScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            if (_connectionType == 'http')
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Для настройки HTTP-сервера нажмите на пункт выше',
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Открыть экран HTTP'),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const HttpConnectionScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -950,7 +951,6 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         ],
       ),
       body: Container(
-        padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -960,333 +960,336 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                 : [Colors.grey[50]!, Colors.grey[200]!],
           ),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              // Иконка
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.blue[700],
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.blue.withValues(alpha: 0.3),
-                      blurRadius: 20,
-                      spreadRadius: 5,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  activeChannel != ActiveChannel.none
-                      ? activeChannel.icon
-                      : (_connectionType == 'tcp'
-                            ? Icons.settings_ethernet
-                            : _connectionType == 'rtu'
-                            ? Icons.usb
-                            : _connectionType == 'cloud'
-                            ? Icons.cloud
-                            : _connectionType == 'http'
-                            ? Icons.dns
-                            : Icons.settings_ethernet),
-                  size: 48,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Заголовок
-              // Заголовок
-              Text(
-                _connectionType == 'tcp'
-                    ? 'Настройки Modbus TCP'
-                    : _connectionType == 'rtu'
-                    ? 'Настройки Modbus RTU (USB)'
-                    : _connectionType == 'cloud'
-                    ? 'Настройки Owen Cloud'
-                    : _connectionType == 'http'
-                    ? 'Настройки HTTP-сервера'
-                    : 'Подключение к оборудованию',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _connectionType == 'tcp'
-                    ? 'Введите параметры подключения к устройству'
-                    : _connectionType == 'rtu'
-                    ? 'Подключите USB-кабель к устройству'
-                    : _connectionType == 'cloud'
-                    ? 'Настройте подключение через Owen Cloud'
-                    : _connectionType == 'http'
-                    ? 'Настройте подключение к собственному серверу телеметрии'
-                    : 'Выберите канал связи',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isDark ? Colors.grey[400] : Colors.black54,
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Переключатель типа подключения
-              _buildConnectionTypeSelector(),
-
-              // Форма
-              Card(
-                elevation: 4,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                color: isDark ? Colors.grey[850] : Colors.white,
-                child: Padding(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                // Иконка
+                Container(
                   padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      if (_connectionType == 'tcp') ...[
+                  decoration: BoxDecoration(
+                    color: Colors.blue[700],
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.blue.withValues(alpha: 0.3),
+                        blurRadius: 20,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    activeChannel != ActiveChannel.none
+                        ? activeChannel.icon
+                        : (_connectionType == 'tcp'
+                              ? Icons.settings_ethernet
+                              : _connectionType == 'rtu'
+                              ? Icons.usb
+                              : _connectionType == 'cloud'
+                              ? Icons.cloud
+                              : _connectionType == 'http'
+                              ? Icons.dns
+                              : Icons.settings_ethernet),
+                    size: 48,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Заголовок
+                // Заголовок
+                Text(
+                  _connectionType == 'tcp'
+                      ? 'Настройки Modbus TCP'
+                      : _connectionType == 'rtu'
+                      ? 'Настройки Modbus RTU (USB)'
+                      : _connectionType == 'cloud'
+                      ? 'Настройки Owen Cloud'
+                      : _connectionType == 'http'
+                      ? 'Настройки HTTP-сервера'
+                      : 'Подключение к оборудованию',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _connectionType == 'tcp'
+                      ? 'Введите параметры подключения к устройству'
+                      : _connectionType == 'rtu'
+                      ? 'Подключите USB-кабель к устройству'
+                      : _connectionType == 'cloud'
+                      ? 'Настройте подключение через Owen Cloud'
+                      : _connectionType == 'http'
+                      ? 'Настройте подключение к собственному серверу телеметрии'
+                      : 'Выберите канал связи',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? Colors.grey[400] : Colors.black54,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Переключатель типа подключения
+                _buildConnectionTypeSelector(),
+
+                // Форма
+                Card(
+                  elevation: 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  color: isDark ? Colors.grey[850] : Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        if (_connectionType == 'tcp') ...[
+                          _buildTextField(
+                            controller: _ipController,
+                            label: 'IP адрес',
+                            icon: Icons.network_wifi,
+                            hint: '192.168.1.100',
+                          ),
+                          const SizedBox(height: 16),
+                          _buildTextField(
+                            controller: _portController,
+                            label: 'Порт',
+                            icon: Icons.settings_input_component,
+                            hint: '502',
+                            keyboardType: TextInputType.number,
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         _buildTextField(
-                          controller: _ipController,
-                          label: 'IP адрес',
-                          icon: Icons.network_wifi,
-                          hint: '192.168.1.100',
-                        ),
-                        const SizedBox(height: 16),
-                        _buildTextField(
-                          controller: _portController,
-                          label: 'Порт',
-                          icon: Icons.settings_input_component,
-                          hint: '502',
+                          controller: _slaveController,
+                          label: 'Slave ID',
+                          icon: Icons.numbers,
+                          hint: '1',
                           keyboardType: TextInputType.number,
                         ),
                         const SizedBox(height: 16),
+                        _buildTextField(
+                          controller: _timeoutController,
+                          label: 'Таймаут (сек)',
+                          icon: Icons.timer,
+                          hint: '3',
+                          keyboardType: TextInputType.number,
+                        ),
                       ],
-                      _buildTextField(
-                        controller: _slaveController,
-                        label: 'Slave ID',
-                        icon: Icons.numbers,
-                        hint: '1',
-                        keyboardType: TextInputType.number,
-                      ),
-                      const SizedBox(height: 16),
-                      _buildTextField(
-                        controller: _timeoutController,
-                        label: 'Таймаут (сек)',
-                        icon: Icons.timer,
-                        hint: '3',
-                        keyboardType: TextInputType.number,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-              // Статус
-              if (_status.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 16,
+                // Статус
+                if (_status.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _statusColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _statusColor.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _statusColor,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _status,
+                            style: TextStyle(
+                              color: _statusColor,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                const SizedBox(height: 16),
+
+                // Кнопки
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _isTesting || _isConnecting || _isSaving
+                            ? null
+                            : () => _testConnection(context),
+                        icon: _isTesting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.network_check),
+                        label: Text(_isTesting ? 'Проверка...' : 'Тест связи'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          disabledBackgroundColor: Colors.blue[300],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _isTesting || _isConnecting || _isSaving
+                            ? null
+                            : () => _connect(context),
+                        icon: _isConnecting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle),
+                        label: Text(
+                          _isConnecting ? 'Подключение...' : 'Подключиться',
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          disabledBackgroundColor: Colors.green[300],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Кнопка сохранения
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _isTesting || _isConnecting || _isSaving
+                        ? null
+                        : () => _saveToConfig(context),
+                    icon: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.save),
+                    label: Text(
+                      _isSaving ? 'Сохранение...' : 'Сохранить в конфигурацию',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.orange,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      disabledBackgroundColor: Colors.orange[300],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Состояние подключения
+                Container(
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _statusColor.withValues(alpha: 0.1),
+                    color: isConnected
+                        ? (isDark ? Colors.green[900] : Colors.green[50])
+                        : (isDark ? Colors.grey[800] : Colors.grey[50]),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: _statusColor.withValues(alpha: 0.3),
+                      color: isConnected ? Colors.green : Colors.grey,
+                      width: 1,
                     ),
                   ),
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        width: 8,
-                        height: 8,
+                        width: 12,
+                        height: 12,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: _statusColor,
+                          color: isConnected ? Colors.green : Colors.red,
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _status,
-                          style: TextStyle(
-                            color: _statusColor,
-                            fontWeight: FontWeight.w500,
-                          ),
+                      Text(
+                        isConnected ? 'Подключено' : 'Отключено',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isConnected ? Colors.green : Colors.red,
                         ),
                       ),
+                      if (isConnected) ...[
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Text(
+                            activeChannel == ActiveChannel.tcp
+                                ? '${modbusW.ip}:${modbusW.port}'
+                                : activeChannel == ActiveChannel.rtu
+                                ? rtuW.portName
+                                : activeChannel == ActiveChannel.cloud
+                                ? 'ID ${cloudW.deviceId ?? "?"}'
+                                : activeChannel == ActiveChannel.http
+                                ? '${httpW.cabinetId} @ ${httpW.baseUrl}'
+                                : '',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.grey[400] : Colors.grey,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // Кнопки
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isTesting || _isConnecting || _isSaving
-                          ? null
-                          : () => _testConnection(context),
-                      icon: _isTesting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.network_check),
-                      label: Text(_isTesting ? 'Проверка...' : 'Тест связи'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        disabledBackgroundColor: Colors.blue[300],
-                      ),
+                // Кнопка отключения
+                if (isConnected)
+                  TextButton.icon(
+                    onPressed: _disconnect,
+                    icon: const Icon(Icons.link_off, color: Colors.red),
+                    label: const Text(
+                      'Отключиться',
+                      style: TextStyle(color: Colors.red),
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isTesting || _isConnecting || _isSaving
-                          ? null
-                          : () => _connect(context),
-                      icon: _isConnecting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.check_circle),
-                      label: Text(
-                        _isConnecting ? 'Подключение...' : 'Подключиться',
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        disabledBackgroundColor: Colors.green[300],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Кнопка сохранения
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _isTesting || _isConnecting || _isSaving
-                      ? null
-                      : () => _saveToConfig(context),
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.save),
-                  label: Text(
-                    _isSaving ? 'Сохранение...' : 'Сохранить в конфигурацию',
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    disabledBackgroundColor: Colors.orange[300],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Состояние подключения
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isConnected
-                      ? (isDark ? Colors.green[900] : Colors.green[50])
-                      : (isDark ? Colors.grey[800] : Colors.grey[50]),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isConnected ? Colors.green : Colors.grey,
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isConnected ? Colors.green : Colors.red,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      isConnected ? 'Подключено' : 'Отключено',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: isConnected ? Colors.green : Colors.red,
-                      ),
-                    ),
-                    if (isConnected) ...[
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(
-                          activeChannel == ActiveChannel.tcp
-                              ? '${modbusW.ip}:${modbusW.port}'
-                              : activeChannel == ActiveChannel.rtu
-                              ? rtuW.portName
-                              : activeChannel == ActiveChannel.cloud
-                              ? 'ID ${cloudW.deviceId ?? "?"}'
-                              : activeChannel == ActiveChannel.http
-                              ? '${httpW.cabinetId} @ ${httpW.baseUrl}'
-                              : '',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark ? Colors.grey[400] : Colors.grey,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Кнопка отключения
-              if (isConnected)
-                TextButton.icon(
-                  onPressed: _disconnect,
-                  icon: const Icon(Icons.link_off, color: Colors.red),
-                  label: const Text(
-                    'Отключиться',
-                    style: TextStyle(color: Colors.red),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
