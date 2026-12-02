@@ -323,7 +323,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Text(
-                'v1.0.14',
+                'v1.0.15',
                 style: TextStyle(
                   color: Colors.white70,
                   fontSize: 13,
@@ -1041,7 +1041,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
             const Divider(height: 1),
             const SizedBox(height: 12),
             // Версия
-            _buildAboutRow('Версия', 'v1.0.14', themeProvider.isDarkMode),
+            _buildAboutRow('Версия', 'v1.0.15', themeProvider.isDarkMode),
             // Проект (если имя задано)
             if (config.projectName.isNotEmpty)
               _buildAboutRow(

@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
+//import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:permission_handler/permission_handler.dart';
+//import 'package:permission_handler/permission_handler.dart';
 import '../core/constants/app_constants.dart';
 
 class LoggerService {
@@ -40,16 +40,27 @@ class LoggerService {
     }
   }
 
+  // Future<void> init() async {
+  //   if (_isInitialized) return;
+  //   _isInitialized = true;
+
+  //   if (Platform.isAndroid) {
+  //     final status = await Permission.storage.request();
+  //     if (!status.isGranted) {
+  //       log('⚠️ Нет разрешения на запись в хранилище', level: LogLevel.warning);
+  //     }
+  //   }
+
+  //   _cleanupTimer = Timer.periodic(AppConstants.logCleanupInterval, (_) {
+  //     _cleanupOldLogs();
+  //   });
+
+  //   log('✅ LoggerService инициализирован', level: LogLevel.info);
+  // }
+
   Future<void> init() async {
     if (_isInitialized) return;
     _isInitialized = true;
-
-    if (Platform.isAndroid) {
-      final status = await Permission.storage.request();
-      if (!status.isGranted) {
-        log('⚠️ Нет разрешения на запись в хранилище', level: LogLevel.warning);
-      }
-    }
 
     _cleanupTimer = Timer.periodic(AppConstants.logCleanupInterval, (_) {
       _cleanupOldLogs();

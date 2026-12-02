@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../models/config_model.dart';
 import '../services/config_service.dart';
 import '../services/config_manager.dart';
+import '../services/logger_service.dart';
 
 class LoadConfigScreen extends StatefulWidget {
   const LoadConfigScreen({super.key});
@@ -65,6 +66,14 @@ class _LoadConfigScreenState extends State<LoadConfigScreen> {
 
       // Активируем как текущую
       await ConfigManager.setActiveConfig(fileName);
+
+      // ✅ Для отладки: проверяем, что файл действительно появился
+      final list = await ConfigManager.getConfigList();
+      LoggerService().log('📋 Файлы в configs/: $list', level: LogLevel.debug);
+      LoggerService().log(
+        '📋 Текущий активный: $fileName',
+        level: LogLevel.debug,
+      );
 
       // Сохраняем как config.json для обратной совместимости
       final configService = ConfigService();

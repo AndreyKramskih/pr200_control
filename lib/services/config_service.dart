@@ -3,29 +3,39 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import '../models/config_model.dart';
 import 'logger_service.dart';
+import 'package:path_provider/path_provider.dart';
 
 class ConfigService {
   static const String configFileName = 'config.json';
 
+  // Future<String> _getAppDirectory() async {
+  //   if (Platform.isAndroid) {
+  //     final externalDir =
+  //         '/storage/emulated/0/Android/data/com.example.pr200_control/files';
+  //     try {
+  //       final dir = Directory(externalDir);
+  //       if (!await dir.exists()) {
+  //         await dir.create(recursive: true);
+  //       }
+  //       return externalDir;
+  //     } catch (e) {
+  //       LoggerService().log(
+  //         '⚠️ Не удалось создать папку в $externalDir: $e',
+  //         level: LogLevel.warning,
+  //       );
+  //       return '/data/data/com.example.pr200_control/files';
+  //     }
+  //   } else if (Platform.isIOS) {
+  //     return '${Directory.systemTemp.path}/Documents';
+  //   } else {
+  //     return Directory.current.path;
+  //   }
+  // }
+
   Future<String> _getAppDirectory() async {
-    if (Platform.isAndroid) {
-      final externalDir =
-          '/storage/emulated/0/Android/data/com.example.pr200_control/files';
-      try {
-        final dir = Directory(externalDir);
-        if (!await dir.exists()) {
-          await dir.create(recursive: true);
-        }
-        return externalDir;
-      } catch (e) {
-        LoggerService().log(
-          '⚠️ Не удалось создать папку в $externalDir: $e',
-          level: LogLevel.warning,
-        );
-        return '/data/data/com.example.pr200_control/files';
-      }
-    } else if (Platform.isIOS) {
-      return '${Directory.systemTemp.path}/Documents';
+    if (Platform.isAndroid || Platform.isIOS) {
+      final directory = await getApplicationDocumentsDirectory();
+      return directory.path;
     } else {
       return Directory.current.path;
     }

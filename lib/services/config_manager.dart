@@ -3,15 +3,25 @@ import 'dart:convert';
 import 'dart:io';
 import '../models/config_model.dart';
 import 'logger_service.dart';
+import 'package:path_provider/path_provider.dart';
 
 class ConfigManager {
   static const String configsFolder = 'configs';
   static const String activeConfigFile = 'active_config.txt';
 
   /// Получить базовую директорию
-  static String _getBaseDir() {
-    if (Platform.isAndroid) {
-      return '/storage/emulated/0/Android/data/com.example.pr200_control/files';
+  // static String _getBaseDir() {
+  //   if (Platform.isAndroid) {
+  //     return '/storage/emulated/0/Android/data/com.example.pr200_control/files';
+  //   } else {
+  //     return Directory.current.path;
+  //   }
+  // }
+
+  static Future<String> _getBaseDir() async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      final directory = await getApplicationDocumentsDirectory();
+      return directory.path;
     } else {
       return Directory.current.path;
     }
@@ -20,7 +30,7 @@ class ConfigManager {
   /// Сохранить конфигурацию
   static Future<void> saveConfig(ConfigModel config, {String? name}) async {
     try {
-      final baseDir = _getBaseDir();
+      final baseDir = await _getBaseDir(); // <--- добавить await
       final configDir = Directory('$baseDir/$configsFolder');
       if (!await configDir.exists()) {
         await configDir.create(recursive: true);
@@ -44,8 +54,12 @@ class ConfigManager {
   /// Получить список сохраненных конфигураций
   static Future<List<String>> getConfigList() async {
     try {
-      final baseDir = _getBaseDir();
+      final baseDir = await _getBaseDir(); // ✅ ДОБАВИТЬ await
       final configDir = Directory('$baseDir/$configsFolder');
+      final dir = Directory('$baseDir/$configsFolder');
+      LoggerService().log(
+        '📁 Ищу конфиги в: ${dir.path}, существует: ${await dir.exists()}',
+      );
       if (!await configDir.exists()) return [];
 
       final files = await configDir.list().toList();
@@ -65,7 +79,7 @@ class ConfigManager {
   /// Загрузить конфигурацию по имени
   static Future<ConfigModel?> loadConfig(String name) async {
     try {
-      final baseDir = _getBaseDir();
+      final baseDir = await _getBaseDir(); // <--- добавить await
       final file = File('$baseDir/$configsFolder/$name');
       if (!await file.exists()) return null;
 
@@ -84,7 +98,7 @@ class ConfigManager {
   /// Активировать конфигурацию
   static Future<void> setActiveConfig(String name) async {
     try {
-      final baseDir = _getBaseDir();
+      final baseDir = await _getBaseDir(); // <--- добавить await
       final file = File('$baseDir/$activeConfigFile');
       await file.writeAsString(name);
       LoggerService().log('✅ Активный конфиг: $name');
@@ -100,7 +114,7 @@ class ConfigManager {
   /// Получить активную конфигурацию
   static Future<String?> getActiveConfig() async {
     try {
-      final baseDir = _getBaseDir();
+      final baseDir = await _getBaseDir(); // <--- добавить await
       final file = File('$baseDir/$activeConfigFile');
       if (!await file.exists()) return null;
       return await file.readAsString();
@@ -116,7 +130,7 @@ class ConfigManager {
   /// Удалить конфигурацию
   static Future<void> deleteConfig(String name) async {
     try {
-      final baseDir = _getBaseDir();
+      final baseDir = await _getBaseDir(); // <--- добавить await
       final file = File('$baseDir/$configsFolder/$name');
       if (await file.exists()) {
         await file.delete();
