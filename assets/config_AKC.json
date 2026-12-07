@@ -1,5 +1,5 @@
 {
-  "project_name": "ОЛ_19",
+  "project_name": "АКС",
   "modbus_server": {
     "ip": "192.168.101.250",
     "port": 502,
