@@ -34,6 +34,15 @@
               "min": 0,
               "max": 16,
               "icon": "⛲"
+            },
+            {
+              "name": "Перепад давления",
+              "address": 528,
+              "type": "float",
+              "unit": "бар",
+              "min": 0,
+              "max": 16,
+              "icon": "⛲"
             }
           ]
         },
@@ -87,11 +96,12 @@
           "icon": "🎛️⚡",
           "type": "valve",
           "analog": true,
+          "fc": true,
           "items": [
             {
               "name": "Режим работы",
-              "address": 513,
-              "bit": 11,
+              "address": 512,
+              "bit": 13,
               "states": [
                 "Авто",
                 "Ручной"
@@ -112,9 +122,9 @@
               "type": "int",
               "is_setpoint": true,
               "min": 0,
-              "max": 100,
+              "max": 50,
               "default": 0,
-              "unit": "%"
+              "unit": "Гц"
             }
           ]
         },

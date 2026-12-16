@@ -183,7 +183,7 @@ class SystemScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          _getTypeName(submenu.type),
+                          _getTypeName(submenu),
                           style: TextStyle(
                             fontSize: 11,
                             color: isDark ? Colors.white : Colors.blue[800],
@@ -202,8 +202,10 @@ class SystemScreen extends StatelessWidget {
     );
   }
 
-  String _getTypeName(String type) {
-    switch (type) {
+  String _getTypeName(SubmenuConfig submenu) {
+    // Регулирование частоты: type=valve + analog + fc → подпись «ЧП»
+    if (submenu.isFrequencyDrive) return 'ЧП';
+    switch (submenu.type) {
       case 'sensors':
         return 'Датчики';
       case 'relays':
@@ -219,7 +221,7 @@ class SystemScreen extends StatelessWidget {
       case 'startstop':
         return 'Управление';
       default:
-        return type;
+        return submenu.type;
     }
   }
 }

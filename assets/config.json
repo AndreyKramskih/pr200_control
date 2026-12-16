@@ -1,12 +1,5 @@
 {
-  "project_name": "ОЛ_19",
-  "connection_type": "http",
-  "http_config": {
-  "base_url": "https://152-228-98-9.sslip.io",
-  "api_key": "spBOdy9g7P6bcYmlJrFSWVkN2ODomkFS",
-  "cabinet_id": "shkaf_01",
-  "is_master": false
-},
+  "project_name": "Бугульма",
   "modbus_server": {
     "ip": "192.168.101.250",
     "port": 502,
@@ -16,7 +9,7 @@
   },
   "systems": {
     "heating": {
-      "name": "Отопление",
+      "name": "Сетевые насосы",
       "icon": "🔥",
       "submenus": {
         "sensors": {
@@ -24,57 +17,9 @@
           "icon": "🌡️",
           "type": "sensors",
           "items": [
-            {
-              "name": "Уставка подачи по ТГ ",
-              "address": 516,
-              "type": "int",
-              "unit": "°C",
-              "min": 0,
-              "max": 95,
-              "is_setpoint": true,
-              "icon": "🎯"
-            },
-            {
-              "name": "Уставка подачи с учет обр ",
-              "address": 517,
-              "type": "int",
-              "unit": "°C",
-              "min": 0,
-              "max": 95,
-              "is_setpoint": true,
-              "icon": "🎯"
-            },
-            {
-              "name": "Уставка обратки ",
-              "address": 518,
-              "type": "int",
-              "unit": "°C",
-              "min": 0,
-              "max": 95,
-              "is_setpoint": true,
-              "icon": "🎯"
-            },
-            {
-              "name": "Температура подачи",
-              "address": 514,
-              "type": "int",
-              "unit": "°C",
-              "min": 0,
-              "max": 120,
-              "icon": "🌡️"
-            },
-            {
-              "name": "Температура обратки",
-              "address": 515,
-              "type": "int",
-              "unit": "°C",
-              "min": 0,
-              "max": 120,
-              "icon": "🌡️"
-            },
 			      {
               "name": "Давление до насосов",
-              "address": 558,
+              "address": 524,
               "type": "float",
               "unit": "бар",
               "min": 0,
@@ -83,21 +28,28 @@
             },
 			      {
               "name": "Давление после насосов",
-              "address": 560,
+              "address": 526,
               "type": "float",
               "unit": "бар",
               "min": 0,
               "max": 16,
               "icon": "⛲"
-            },
+            }
+          ]
+        },
+        "relays": {
+          "name": "Реле",
+          "icon": "🔌",
+          "type": "relays",
+          "items": [
             {
-              "name": "Температура наружная",
-              "address": 556,
-              "type": "float",
-              "unit": "°C",
-              "min": -50,
-              "max": 50,
-              "icon": "🌡️"
+              "name": "Реле сухого хода",
+              "address": 512,
+              "bit": 0,
+              "states": [
+                "Разомкнуто",
+                "Замкнуто"
+              ]
             }
           ]
         },
@@ -109,78 +61,61 @@
             {
               "name": "Насос 1",
               "address": 512,
-              "bit": 3,
+              "bit": 2,
               "states": [
                 "Выкл",
                 "Вкл"
               ],
-              "mode_address": 520,
+              "mode_address": 514,
               "mode_states": ["Выкл", "Основной", "Резервный"]
             },
 			{
               "name": "Насос 2",
               "address": 512,
-              "bit": 4,
+              "bit": 3,
               "states": [
                 "Выкл",
                 "Вкл"
               ],
-              "mode_address": 521,
+              "mode_address": 514,
               "mode_states": ["Выкл", "Основной", "Резервный"]
             }
           ]
         },
         "valve": {
-          "name": "Клапан",
-          "icon": "🚪",
+          "name": "Регулирование частоты",
+          "icon": "🎛️⚡",
           "type": "valve",
+          "analog": true,
+          "fc": true,
           "items": [
             {
               "name": "Режим работы",
               "address": 513,
-              "bit": 2,
+              "bit": 11,
               "states": [
                 "Авто",
                 "Ручной"
               ]
             },
             {
-              "name": "Открывается",
-              "address": 513,
-              "bit": 4,
-              "states": [
-                " ",
-                "Открывается"
-              ]
+              "name": "Текущий выход на ЧП",
+              "address": 530,
+              "type": "float",
+              "readonly": true,
+              "min": 0,
+              "max": 100,
+              "unit": "%"
             },
-            {
-              "name": "Закрывается",
-              "address": 513,
-              "bit": 5,
-              "states": [
-                " ",
-                "Закрывается"
-              ]
-            }
-          ],
-          "controls": [
-            {
-              "name": "Открыть",
-              "address": 523,
-              "value": 2,
-              "type": "int"
-            },
-            {
-              "name": "Закрыть",
-              "address": 523,
-              "value": 0,
-              "type": "int"
-            },
-            {
-              "name": "Стоп",
-              "address": 523,
-              "value": 1,
-              "type": "int"
+           {
+              "name": "Заданный выход на ЧП",
+              "address": 519,
+              "type": "int",
+              "is_setpoint": true,
+              "min": 0,
+              "max": 100,
+              "default": 0,
+              "unit": "%"
             }
           ]
         },
@@ -193,17 +128,8 @@
               "name": "Настройки насосов",
               "items": [
                 {
-                  "name": "Задержка вкл насоса",
-                  "address": 537,
-                  "type": "int",
-                  "unit": "сек",
-                  "min": 1,
-                  "max": 60,
-                  "default": 5
-                },
-                {
                   "name": "Задержка РПД",
-                  "address": 538,
+                  "address": 517,
                   "type": "int",
                   "unit": "сек",
                   "min": 1,
@@ -212,7 +138,7 @@
                 },
                 {
                   "name": "Время переключения",
-                  "address": 539,
+                  "address": 518,
                   "type": "int",
                   "unit": "ч",
                   "min": 1,
@@ -225,31 +151,58 @@
 			  "name": "Настройки давлений",
               "items": [
                 {
-                  "name": "Мин давление",
-                  "address": 552,
+                  "name": "Уставка перепада",
+                  "address": 532,
                   "type": "float",
                   "unit": "бар",
                   "min": 0,
                   "max": 16,
-                  "default": 1.3
+                  "default": 2.5
+                },
+                {
+                  "name": "Мин давление",
+                  "address": 540,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 1.5
+                },
+                {
+                  "name": "Гист мин давление",
+                  "address": 542,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 0.5
                 },
                 {
                   "name": "Мин перепад",
-                  "address": 554,
+                  "address": 536,
                   "type": "float",
                   "unit": "бар",
                   "min": 0,
                   "max": 16,
-                  "default": 0.4
+                  "default": 0.5
+                },
+                {
+                  "name": "Гист мин перепад",
+                  "address": 538,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 0.5
                 }
               ]
             },
             {
-              "name": "Настройки клапана",
+              "name": "Настройки управления",
               "items": [
                 {
                   "name": "Коэф пропорц",
-                  "address": 527,
+                  "address": 520,
                   "type": "int",
                   "unit": "%/С",
                   "min": 1,
@@ -258,16 +211,16 @@
                 },
                 {
                   "name": "Время интегр",
-                  "address": 528,
+                  "address": 521,
                   "type": "int",
                   "unit": "сек",
                   "min": 1,
-                  "max": 200,
-                  "default": 40
+                  "max": 100,
+                  "default": 10
                 },
                 {
                   "name": "Время дифференц",
-                  "address": 529,
+                  "address": 522,
                   "type": "int",
                   "unit": "сек",
                   "min": 0,
@@ -276,103 +229,21 @@
                 },
                 {
                   "name": "Зона нечув",
-                  "address": 525,
-                  "type": "int",
-                  "unit": "С",
+                  "address": 528,
+                  "type": "float",
+                  "unit": "бар",
                   "min": 0,
                   "max": 20,
-                  "default": 2
-                },
-				{
-                  "name": "Макс темп",
-                  "address": 526,
-                  "type": "int",
-                  "unit": "С",
-                  "min": 0,
-                  "max": 150,
-                  "default": 100
+                  "default": 0.2
                 },
                 {
-                  "name": "Время привода",
+                  "name": "Мин частота",
                   "address": 530,
                   "type": "int",
-                  "unit": "сек",
+                  "unit": "Гц",
                   "min": 0,
-                  "max": 200,
-                  "default": 60
-                }
-              ]
-            },
-            {
-              "name": "Темп график подачи",
-              "items": [
-                {
-                  "name": "Температура подачи -30°C",
-                  "address": 531,
-                  "type": "int",
-                  "unit": "°C",
-                  "min": 30,
-                  "max": 105,
-                  "default": 95
-                },
-                {
-                  "name": "Температура подачи -15°C",
-                  "address": 532,
-                  "type": "int",
-                  "unit": "°C",
-                  "min": 30,
-                  "max": 105,
-                  "default": 70
-                },
-                {
-                  "name": "Температура подачи 0°C",
-                  "address": 533,
-                  "type": "int",
-                  "unit": "°C",
-                  "min": 30,
-                  "max": 105,
-                  "default": 50
-                },
-                {
-                  "name": "Температура подачи +10°C",
-                  "address": 534,
-                  "type": "int",
-                  "unit": "°C",
-                  "min": 30,
-                  "max": 105,
-                  "default": 40
-                }
-              ]
-            },
-            {
-              "name": "Темп график обратки",
-              "items": [
-                {
-                  "name": "Температура обратки -30°C",
-                  "address": 535,
-                  "type": "int",
-                  "unit": "°C",
-                  "min": 30,
-                  "max": 105,
-                  "default": 70
-                },
-                {
-                  "name": "Температура обратки +10°C",
-                  "address": 536,
-                  "type": "int",
-                  "unit": "°C",
-                  "min": 30,
-                  "max": 105,
-                  "default": 30
-                },
-                {
-                  "name": "Влияние обратки",
-                  "address": 524,
-                  "type": "int",
-                  "unit": " ",
-                  "min": 0,
-                  "max": 5,
-                  "default": 2
+                  "max": 100,
+                  "default": 35
                 }
               ]
             }
@@ -386,66 +257,55 @@
             {
               "name": "Авария насоса 1!",
               "address": 512,
-              "bit": 10,
+              "bit": 6,
               "description": "Авария насоса 1!"
             },
             {
               "name": "Авария насоса 2!",
               "address": 512,
-              "bit": 11,
+              "bit": 7,
               "description": "Авария насоса 2!"
             },
-			{
-			  "name": "Перегрев!",
-			  "address": 512,
-			  "bit": 13,
-			  "description": "Перегрев в отоплении!"
-            },
-			{
+
+			      {
               "name": "Сухой ход!",
               "address": 512,
               "bit": 5,
               "description": "Сухой ход!"
             },
-			{
+			      {
               "name": "Ошибка Рвх!",
               "address": 512,
-              "bit": 14,
+              "bit": 10,
               "description": "Ошибка Рвх!"
             },
-			{
+            {
               "name": "Ошибка Рвых!",
-              "address": 513,
-              "bit": 15,
+              "address": 512,
+              "bit": 11,
               "description": "Ошибка Рвых!"
             },
-			{
-              "name": "Ошибка Тпод!",
+             {
+              "name": "Авария ЧП 1!",
               "address": 512,
               "bit": 8,
-              "description": "Ошибка Тпод!"
+              "description": "Ошибка Рвых!"
             },
-			{
-              "name": "Ошибка Тобр!",
+             {
+              "name": "Авария ЧП 2!!",
               "address": 512,
               "bit": 9,
-              "description": "Ошибка Тобр!"
+              "description": "Ошибка Рвых!"
             },
-			{
-              "name": "Ошибка Тнар!",
-              "address": 512,
-              "bit": 6,
-              "description": "Ошибка Тнар!"
-            },
-			{
+		      	{
               "name": "Авария насосов!",
               "address": 512,
-              "bit": 12,
+              "bit": 15,
               "description": "Авария насосов!"
             }
           ],
-          "reset_address": 513,
-          "reset_bit": 1
+          "reset_address": 512,
+          "reset_bit": 14
         },
         "startstop": {
           "name": "Вкл_Выкл",
@@ -454,8 +314,8 @@
           "items": [
             {
               "name": "Вкл_Выкл",
-              "address": 513,
-              "bit": 8,
+              "address": 512,
+              "bit": 12,
               "states": [
                 "Выкл",
                 "Вкл"
@@ -464,10 +324,94 @@
           ]
         }
       }
+    },
+    "makeup": {
+      "name": "Подпитка",
+      "icon": "💧",
+      "submenus": {
+
+        "relays": {
+          "name": "Реле",
+          "icon": "🔌",
+          "type": "relays",
+          "items": [
+            {
+              "name": "Реле подпитки",
+              "address": 512,
+              "bit": 1,
+              "states": [
+                "Разомкнуто",
+                "Замкнуто"
+              ]
+            }
+          ]
+        },
+        "valve": {
+          "name": "Клапан",
+          "icon": "🚪",
+          "type": "valve",
+          "items": [
+            {
+              "name": "Соленоид",
+              "address": 513,
+              "bit": 1,
+              "states": [
+                "Выключен",
+                "Включен"
+              ]
+            }
+          ]
+        },
+        "settings": {
+          "name": "Настройки",
+          "icon": "⚙️",
+          "type": "settings",
+          "groups": [
+            {
+              "name": "Параметры подпитки",
+              "items": [
+
+                {
+                  "name": "Макс время подпитки",
+                  "address": 516,
+                  "type": "int",
+                  "unit": "мин",
+                  "min": 1,
+                  "max": 60,
+                  "default": 10
+                }
+              ]
+            }
+          ]
+        },
+        "alarms": {
+          "name": "Аварии",
+          "icon": "⚠️",
+          "type": "alarms",
+          "alarms": [
+            {
+              "name": "Авария подпитки",
+              "address": 513,
+              "bit": 0,
+              "description": "Превышение времени подпитки"
+            }
+          ],
+          "reset_address": 513,
+          "reset_bit": 14
+        }
+      }
     }
   },
   "connection": {
     "name": "Подключение к оборудованию",
     "icon": "📡"
+  },
+  "connection_type": "rtu",
+  "rtu_config": {
+    "port": "/dev/bus/usb/002/002",
+    "baud_rate": 115200,
+    "data_bits": 8,
+    "stop_bits": 1,
+    "parity": "none"
   }
 }

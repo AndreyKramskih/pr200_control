@@ -75,6 +75,19 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
   // ─── Определение типа клапана ───
   bool get _isAnalog => widget.valveSubmenu.analog ?? false;
 
+  /// Регулирование частоты (ЧП): аналоговый клапан с флагом fc.
+  /// Включает терминологию ЧП и датчики давления вместо температур.
+  bool get _isFrequencyDrive => widget.valveSubmenu.isFrequencyDrive;
+
+  /// Порог «рост начался» (температура °C / давление бар).
+  double get _riseStartThreshold => _isFrequencyDrive ? 0.05 : 0.5;
+
+  /// Минимальный значимый рост для расчёта.
+  double get _riseTargetThreshold => _isFrequencyDrive ? 0.2 : 2.0;
+
+  /// Допустимое колебание при проверке стационарности (5 сек).
+  double get _stabilityThreshold => _isFrequencyDrive ? 0.02 : 0.5;
+
   @override
   void initState() {
     super.initState();
@@ -147,7 +160,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
       if (submenu.items != null) {
         for (final item in submenu.items!) {
-          if (_isTemperatureSensor(item)) {
+          if (_isFeedbackSensor(item)) {
             sensors.add(item);
           }
         }
@@ -156,7 +169,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       if (submenu.groups != null) {
         for (final group in submenu.groups!) {
           for (final item in group.items) {
-            if (_isTemperatureSensor(item)) {
+            if (_isFeedbackSensor(item)) {
               sensors.add(item);
             }
           }
@@ -166,15 +179,28 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     setState(() {
       _availableSensors = sensors;
-      _selectedSensor = _findSupplySensor(sensors);
+      // Для ЧП _findSupplySensor не имеет смысла (ищет "подач"),
+      // поэтому берём первый датчик давления.
+      _selectedSensor = _isFrequencyDrive
+          ? (sensors.isNotEmpty ? sensors.first : null)
+          : _findSupplySensor(sensors);
       if (_selectedSensor == null && sensors.isNotEmpty) {
         _selectedSensor = sensors.first;
       }
     });
 
+    final sensorKind = _isFrequencyDrive ? 'давления' : 'температуры';
     LoggerService().log(
-      '🔍 Найдено ${sensors.length} датчиков температуры для ПИД-настройки',
+      '🔍 Найдено ${sensors.length} датчиков $sensorKind для ПИД-настройки',
     );
+  }
+
+  /// Какой тип датчика ОС подходит для текущего регулятора.
+  /// ЧП → давление, клапан → температура.
+  bool _isFeedbackSensor(ItemConfig item) {
+    return _isFrequencyDrive
+        ? _isPressureSensor(item)
+        : _isTemperatureSensor(item);
   }
 
   bool _isTemperatureSensor(ItemConfig item) {
@@ -190,6 +216,29 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     if (name.contains('температур') ||
         name.contains('temp') ||
         name.contains('°c')) {
+      return true;
+    }
+
+    return false;
+  }
+
+  bool _isPressureSensor(ItemConfig item) {
+    if (item.type != 'float' && item.type != 'int') return false;
+    if (item.bit != null) return false;
+
+    // Основной признак — единица измерения (как договорились).
+    final unit = item.unit?.toLowerCase() ?? '';
+    if (unit.contains('бар') ||
+        unit.contains('мпа') ||
+        unit.contains('кпа') ||
+        unit.contains('bar') ||
+        unit.contains('па')) {
+      return true;
+    }
+
+    // Резервный признак — слово «давление» в имени.
+    final name = item.name.toLowerCase();
+    if (name.contains('давлен') || name.contains('pressure')) {
       return true;
     }
 
@@ -341,7 +390,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       final current = currentValue is double
           ? currentValue
           : (currentValue as num).toDouble();
-      if ((current - lastValue).abs() > 0.5) {
+      if ((current - lastValue).abs() > _stabilityThreshold) {
         isStable = false;
         break;
       }
@@ -366,9 +415,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
           '1. Регулятор переведён в ручной режим (Start/Stop = 0)\n'
           '2. Процесс стационарен (температура не меняется)\n\n'
           'Программа автоматически:\n'
-          '• Переключит клапан в ручной режим\n'
-          '${_isAnalog ? '• Откроет клапан на ${_valveOpening.round()}%' : '• Откроет клапан на ${_valveOpening.round()}% (время хода: $travelTime сек)'}\n'
-          '• Начнёт запись температуры\n\n'
+          '• Переключит ${_isFrequencyDrive ? "ЧП" : "клапан"} в ручной режим\n'
+          '${_isAnalog ? '• Установит выход ${_isFrequencyDrive ? "ЧП" : "клапана"} на ${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}' : '• Откроет клапан на ${_valveOpening.round()}% (время хода: $travelTime сек)'}\n'
+          '• Начнёт запись ${_isFrequencyDrive ? "давления" : "температуры"}\n\n'
           'Продолжить?',
         ),
         actions: [
@@ -393,7 +442,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     setState(() {
       _isRunning = true;
       _isFinished = false;
-      _statusMessage = '⏳ Открытие клапана...';
+      _statusMessage = _isFrequencyDrive
+          ? '⏳ Установка выхода ЧП...'
+          : '⏳ Открытие клапана...';
       _curvePoints.clear();
     });
 
@@ -466,7 +517,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
           return;
         }
         LoggerService().log(
-          '✅ Клапан открыт на ${_valveOpening.round()}% (аналоговый)',
+          '   ${_isFrequencyDrive ? "Выход ЧП" : "Открытие клапана"}: ${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}',
         );
       } else {
         final openControl = _findOpenControl()!;
@@ -730,7 +781,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     final totalRise = currentTemp - _initialTemperature;
 
-    if (!_hasStartedRising && totalRise > 0.5) {
+    if (!_hasStartedRising && totalRise > _riseStartThreshold) {
       _hasStartedRising = true;
       _riseStartTime = DateTime.now();
       LoggerService().log(
@@ -751,7 +802,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     _temperatureHistory = currentTemp;
 
-    if (_stableCounter >= 5 && _hasStartedRising && totalRise >= 2.0) {
+    if (_stableCounter >= 5 &&
+        _hasStartedRising &&
+        totalRise >= _riseTargetThreshold) {
       LoggerService().log(
         '✅ Тест завершён: температура стабилизировалась (рост ${totalRise.toStringAsFixed(1)}°C)',
       );
@@ -759,7 +812,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       return;
     }
 
-    if (_stableCounter >= 10 && _hasStartedRising && totalRise < 2.0) {
+    if (_stableCounter >= 10 &&
+        _hasStartedRising &&
+        totalRise < _riseTargetThreshold) {
       LoggerService().log(
         '⚠️ Тест завершён: температура стабилизировалась, но рост всего ${totalRise.toStringAsFixed(1)}°C',
       );
@@ -886,7 +941,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     final lastTemp = _curvePoints.last.value;
     final totalChange = lastTemp - firstTemp;
 
-    if (totalChange.abs() < 2.0) {
+    if (totalChange.abs() < _riseTargetThreshold) {
       setState(() {
         _statusMessage =
             '⚠️ Рост температуры мал (${totalChange.toStringAsFixed(1)}°C). Увеличьте открытие клапана.';
@@ -912,10 +967,20 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       return;
     }
 
-    _gainK = totalChange / _valveOpening;
-    _gainK = double.parse(_gainK!.toStringAsFixed(3));
+    // Для ЧП задание _valveOpening — в Гц (0..50), а ПИД в ПР200
+    // работает с выходом в % (0..100). Пересчитываем K в бар/%,
+    // чтобы формулы CHR дали корректные коэффициенты.
+    // Для обычного клапана задание уже в % — пересчёт не нужен.
+    const double fcMaxHz = 50.0; // шкала ЧП, Гц
+    double gainRaw = totalChange / _valveOpening; // бар/Гц или °C/%
+    if (_isFrequencyDrive) {
+      gainRaw = gainRaw * (fcMaxHz / 100.0); // бар/Гц → бар/%
+    }
+    _gainK = double.parse(gainRaw.toStringAsFixed(3));
 
-    LoggerService().log('📊 K (усиление) = $_gainK °C/%');
+    LoggerService().log(
+      '📊 K (усиление) = $_gainK ${_isFrequencyDrive ? "бар/%" : "°C/%"}',
+    );
 
     // if (_riseStartTime != null) {
     //   _delayTime = _riseStartTime!
@@ -1123,8 +1188,10 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
               ),
             const SizedBox(height: 12),
             Text(
-              '⚠️ Убедитесь, что регулятор переведён в ручной режим!',
-              style: TextStyle(color: Colors.orange),
+              _isFrequencyDrive
+                  ? '⚠️ Убедитесь, что ЧП переведён в ручной режим!'
+                  : '⚠️ Убедитесь, что регулятор переведён в ручной режим!',
+              style: const TextStyle(color: Colors.orange),
             ),
           ],
         ),
@@ -1339,7 +1406,11 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _isAnalog ? 'Аналоговый клапан' : 'Трёхпозиционный клапан',
+                    _isFrequencyDrive
+                        ? 'Частотный преобразователь'
+                        : (_isAnalog
+                              ? 'Аналоговый клапан'
+                              : 'Трёхпозиционный клапан'),
                     style: TextStyle(
                       fontWeight: FontWeight.w500,
                       color: isDark ? Colors.white : Colors.black87,
@@ -1351,16 +1422,22 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
             const SizedBox(height: 12),
 
-            const Text('Открытие клапана:'),
+            Text(
+              _isFrequencyDrive ? 'Заданный выход на ЧП:' : 'Открытие клапана:',
+            ),
             Row(
               children: [
                 Expanded(
                   child: Slider(
-                    value: _valveOpening,
-                    min: 10,
-                    max: 100,
-                    divisions: 90,
-                    label: '${_valveOpening.round()}%',
+                    value: _valveOpening.clamp(
+                      _isFrequencyDrive ? 0 : 10,
+                      _isFrequencyDrive ? 50 : 100,
+                    ),
+                    min: _isFrequencyDrive ? 0 : 10,
+                    max: _isFrequencyDrive ? 50 : 100,
+                    divisions: _isFrequencyDrive ? 50 : 90,
+                    label:
+                        '${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}',
                     onChanged: _isRunning
                         ? null
                         : (value) {
@@ -1373,7 +1450,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
                 SizedBox(
                   width: 50,
                   child: Text(
-                    '${_valveOpening.round()}%',
+                    '${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -1670,6 +1747,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
                 painter: TrendPainterSimple(
                   points: _curvePoints,
                   isDark: isDark,
+                  unit: _isFrequencyDrive
+                      ? (_selectedSensor?.unit ?? 'бар')
+                      : '°C',
                 ),
               ),
       ),
@@ -1715,7 +1795,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
                   child: _buildResultItem(
                     'K (усиление)',
                     _gainK,
-                    '°C/%',
+                    _isFrequencyDrive ? 'бар/%' : '°C/%',
                     Colors.blue,
                   ),
                 ),
@@ -1925,8 +2005,13 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 class TrendPainterSimple extends CustomPainter {
   final List<TrendPoint> points;
   final bool isDark;
+  final String unit;
 
-  TrendPainterSimple({required this.points, required this.isDark});
+  TrendPainterSimple({
+    required this.points,
+    required this.isDark,
+    this.unit = '°C',
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1985,7 +2070,7 @@ class TrendPainterSimple extends CustomPainter {
 
     final textPainter = TextPainter(
       text: TextSpan(
-        text: '${last.value.toStringAsFixed(1)}°C',
+        text: '${last.value.toStringAsFixed(1)}$unit',
         style: TextStyle(
           fontSize: 12,
           color: isDark ? Colors.white : Colors.black87,

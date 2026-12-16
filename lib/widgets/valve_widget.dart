@@ -37,8 +37,11 @@ class ValveWidget extends StatelessWidget {
 
     if (isAnalog && submenu.items != null) {
       for (final item in submenu.items!) {
-        if (item.name.contains('Текущее положение') &&
-            (item.readonly ?? false)) {
+        final isPositionName =
+            item.name.contains('Текущее положение') ||
+            item.name.contains('Текущий выход') ||
+            item.name.contains('Текущий выход на ЧП');
+        if (isPositionName && (item.readonly ?? false)) {
           positionItem = item;
         }
         if (item.isSetpoint == true) {
@@ -53,8 +56,11 @@ class ValveWidget extends StatelessWidget {
     if (submenu.items != null) {
       for (final item in submenu.items!) {
         if (isAnalog) {
-          if (item.name.contains('Текущее положение') &&
-              (item.readonly ?? false)) {
+          final isPositionName =
+              item.name.contains('Текущее положение') ||
+              item.name.contains('Текущий выход') ||
+              item.name.contains('Текущий выход на ЧП');
+          if (isPositionName && (item.readonly ?? false)) {
             continue;
           }
           if (item.isSetpoint == true) {
@@ -87,7 +93,7 @@ class ValveWidget extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(
-            'Управление клапаном',
+            submenu.isFrequencyDrive ? 'Управление ЧП' : 'Управление клапаном',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -313,15 +319,21 @@ class ValveWidget extends StatelessWidget {
               children: [
                 const Icon(Icons.speed, color: Colors.blue),
                 const SizedBox(width: 8),
-                Text(
-                  'Текущее положение',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: ThemeUtils.textColor(context),
+                Expanded(
+                  child: Text(
+                    submenu.isFrequencyDrive
+                        ? 'Текущий выход на ЧП'
+                        : 'Текущее положение',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: ThemeUtils.textColor(context),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -384,7 +396,11 @@ class ValveWidget extends StatelessWidget {
     BuildContext context,
   ) {
     final isDark = ThemeUtils.isDark(context);
-    final currentValue = value ?? item.defaultValue ?? 50;
+    final isFc = submenu.isFrequencyDrive;
+    final unit = isFc ? 'Гц' : '%';
+    final maxValue = isFc ? 50 : (item.max ?? 100);
+    final minValue = isFc ? 0 : (item.min ?? 0);
+    final currentValue = value ?? item.defaultValue ?? (isFc ? 25 : 50);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -400,7 +416,9 @@ class ValveWidget extends StatelessWidget {
                 const Icon(Icons.touch_app, color: Colors.orange),
                 const SizedBox(width: 8),
                 Text(
-                  'Заданное положение',
+                  submenu.isFrequencyDrive
+                      ? 'Заданный выход на ЧП'
+                      : 'Заданное положение',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -415,11 +433,14 @@ class ValveWidget extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: Slider(
-                    value: currentValue.toDouble(),
-                    min: (item.min ?? 0).toDouble(),
-                    max: (item.max ?? 100).toDouble(),
-                    divisions: (item.max ?? 100) - (item.min ?? 0),
-                    label: '${currentValue.round()}%',
+                    value: currentValue.toDouble().clamp(
+                      minValue.toDouble(),
+                      maxValue.toDouble(),
+                    ),
+                    min: minValue.toDouble(),
+                    max: maxValue.toDouble(),
+                    divisions: maxValue - minValue,
+                    label: '${currentValue.round()} $unit',
                     activeColor: isDark ? Colors.orange[300] : Colors.orange,
                     onChanged: (newValue) {
                       onSetSetpoint(item.address, newValue.round());
@@ -429,7 +450,7 @@ class ValveWidget extends StatelessWidget {
                 Expanded(
                   flex: 1,
                   child: Text(
-                    '${currentValue.round()}%',
+                    '${currentValue.round()} $unit',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -444,23 +465,23 @@ class ValveWidget extends StatelessWidget {
               children: [
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () => onSendCommand(item.address, 0),
+                    onPressed: () => onSendCommand(item.address, minValue),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red[700],
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text('0%'),
+                    child: Text('${minValue.round()} $unit'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () => onSendCommand(item.address, 100),
+                    onPressed: () => onSendCommand(item.address, maxValue),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.green[700],
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text('100%'),
+                    child: Text('${maxValue.round()} $unit'),
                   ),
                 ),
               ],

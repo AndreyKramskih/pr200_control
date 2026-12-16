@@ -226,6 +226,7 @@ class SubmenuConfig {
   final int? resetBit;
   final List<ControlConfig>? controls;
   final bool? analog;
+  final bool? fc;
 
   SubmenuConfig({
     required this.name,
@@ -238,6 +239,7 @@ class SubmenuConfig {
     this.resetBit,
     this.controls,
     this.analog,
+    this.fc,
   });
 
   factory SubmenuConfig.fromJson(Map<String, dynamic> json) {
@@ -252,6 +254,7 @@ class SubmenuConfig {
       resetBit: _toIntOrNull(json['reset_bit']),
       controls: _parseControls(json['controls'] as List<dynamic>?),
       analog: json['analog'] as bool?,
+      fc: json['fc'] as bool?,
     );
   }
 
@@ -305,6 +308,7 @@ class SubmenuConfig {
     if (resetBit != null) 'reset_bit': resetBit,
     if (controls != null) 'controls': controls!.map((e) => e.toJson()).toList(),
     if (analog != null) 'analog': analog,
+    if (fc != null) 'fc': fc,
   };
 
   bool get isSensors => type == 'sensors';
@@ -314,6 +318,11 @@ class SubmenuConfig {
   bool get isSettings => type == 'settings';
   bool get isAlarms => type == 'alarms';
   bool get isStartStop => type == 'startstop';
+
+  /// Это регулирование частоты (ЧП): type=valve, analog=true, fc=true.
+  /// Аналоговый клапан, но с терминологией ЧП.
+  bool get isFrequencyDrive =>
+      type == 'valve' && (analog ?? false) && (fc ?? false);
 }
 
 class ItemConfig {
