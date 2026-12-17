@@ -88,6 +88,49 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
   /// Допустимое колебание при проверке стационарности (5 сек).
   double get _stabilityThreshold => _isFrequencyDrive ? 0.02 : 0.5;
 
+  // ─── Слова и единицы по выбранному датчику ОС ───
+
+  /// Какой параметр регулируем: «давление», «температура» или «параметр».
+  /// Определяется по единице измерения выбранного датчика.
+  String get _paramWord {
+    final unit = _selectedSensor?.unit?.toLowerCase() ?? '';
+    if (unit.contains('бар') ||
+        unit.contains('мпа') ||
+        unit.contains('кпа') ||
+        unit.contains('па') ||
+        unit.contains('bar')) {
+      return 'давление';
+    }
+    if (unit.contains('°c') || unit.contains('c') || unit.contains('град')) {
+      return 'температура';
+    }
+    return 'параметр';
+  }
+
+  /// Родительный падеж: «давления», «температуры», «параметра».
+  String get _paramWordGen {
+    final unit = _selectedSensor?.unit?.toLowerCase() ?? '';
+    if (unit.contains('бар') ||
+        unit.contains('мпа') ||
+        unit.contains('кпа') ||
+        unit.contains('па') ||
+        unit.contains('bar')) {
+      return 'давления';
+    }
+    if (unit.contains('°c') || unit.contains('c') || unit.contains('град')) {
+      return 'температуры';
+    }
+    return 'параметра';
+  }
+
+  /// Единица измерения выбранного датчика (для логов и результатов).
+  /// Пустая строка, если датчик не выбран.
+  String get _paramUnit => _selectedSensor?.unit ?? '';
+
+  /// Единица «усиления» K: «бар/%», «°C/%», «МПа/%» и т.д.
+  /// Если датчик не выбран — просто «/%».
+  String get _gainUnit => _paramUnit.isEmpty ? '/%' : '$_paramUnit/%';
+
   @override
   void initState() {
     super.initState();
@@ -189,38 +232,56 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       }
     });
 
-    final sensorKind = _isFrequencyDrive ? 'давления' : 'температуры';
+    final sensorKind = _isFrequencyDrive ? 'давления' : 'всех типов';
     LoggerService().log(
       '🔍 Найдено ${sensors.length} датчиков $sensorKind для ПИД-настройки',
     );
   }
 
   /// Какой тип датчика ОС подходит для текущего регулятора.
-  /// ЧП → давление, клапан → температура.
+  ///
+  /// ЧП (fc=true) — только датчики давления (наш текущий контракт:
+  /// ЧП регулирует перепад/давление).
+  ///
+  /// Клапан (fc=false/null) — ЛЮБОЙ датчик из sensors:
+  /// температура, давление, перепад, расход и т.д.
+  /// Пользователь сам выбирает нужный в выпадающем списке.
+  /// Отсекаем только то, что не является датчиком:
+  ///   - уставки (isSetpoint == true);
+  ///   - битовые/дискретные (bit != null);
+  ///   - строковые/нечисловые (type != int && type != float).
   bool _isFeedbackSensor(ItemConfig item) {
-    return _isFrequencyDrive
-        ? _isPressureSensor(item)
-        : _isTemperatureSensor(item);
-  }
-
-  bool _isTemperatureSensor(ItemConfig item) {
-    if (item.type != 'float' && item.type != 'int') return false;
+    // Общие отсечки для любого регулятора (ЧП и клапана):
+    // уставки и битовые — это не датчики ОС.
+    if (item.isSetpoint == true) return false;
     if (item.bit != null) return false;
+    if (item.type != 'float' && item.type != 'int') return false;
 
-    final unit = item.unit?.toLowerCase() ?? '';
-    if (unit.contains('°c') || unit.contains('c') || unit.contains('град')) {
-      return true;
-    }
+    // ЧП (fc=true) — только датчики давления.
+    if (_isFrequencyDrive) return _isPressureSensor(item);
 
-    final name = item.name.toLowerCase();
-    if (name.contains('температур') ||
-        name.contains('temp') ||
-        name.contains('°c')) {
-      return true;
-    }
-
-    return false;
+    // Клапан — любой датчик из sensors.
+    return true;
   }
+
+  // bool _isTemperatureSensor(ItemConfig item) {
+  //   if (item.type != 'float' && item.type != 'int') return false;
+  //   if (item.bit != null) return false;
+
+  //   final unit = item.unit?.toLowerCase() ?? '';
+  //   if (unit.contains('°c') || unit.contains('c') || unit.contains('град')) {
+  //     return true;
+  //   }
+
+  //   final name = item.name.toLowerCase();
+  //   if (name.contains('температур') ||
+  //       name.contains('temp') ||
+  //       name.contains('°c')) {
+  //     return true;
+  //   }
+
+  //   return false;
+  // }
 
   bool _isPressureSensor(ItemConfig item) {
     if (item.type != 'float' && item.type != 'int') return false;
@@ -373,9 +434,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
         ? initialTemp
         : (initialTemp as num).toDouble();
 
-    _statusMessage = _isFrequencyDrive
-        ? '⏳ Проверка стабильности давления...'
-        : '⏳ Проверка стабильности температуры...';
+    _statusMessage = '⏳ Проверка стабильности $_paramWordGen...';
     setState(() {});
 
     for (int i = 0; i < 5; i++) {
@@ -401,9 +460,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     if (!isStable) {
       _showError(
-        _isFrequencyDrive
-            ? '❌ Процесс не стационарен. Подождите стабилизации давления.'
-            : '❌ Процесс не стационарен. Подождите стабилизации температуры.',
+        '❌ Процесс не стационарен. Подождите стабилизации $_paramWordGen.',
       );
       return;
     }
@@ -417,11 +474,11 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
         content: Text(
           'Перед запуском теста убедитесь:\n'
           '1. Регулятор переведён в ручной режим (Start/Stop = 0)\n'
-          '2. Процесс стационарен (${_isFrequencyDrive ? "давление" : "температура"} не меняется)\n\n'
+          '2. Процесс стационарен ($_paramWord не меняется)\n\n'
           'Программа автоматически:\n'
           '• Переключит ${_isFrequencyDrive ? "ЧП" : "клапан"} в ручной режим\n'
           '${_isAnalog ? '• Установит выход ${_isFrequencyDrive ? "ЧП" : "клапана"} на ${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}' : '• Откроет клапан на ${_valveOpening.round()}% (время хода: $travelTime сек)'}\n'
-          '• Начнёт запись ${_isFrequencyDrive ? "давления" : "температуры"}\n\n'
+          '• Начнёт запись $_paramWordGen\n\n'
           'Продолжить?',
         ),
         actions: [
@@ -565,13 +622,14 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
       LoggerService().log('▶️ Тест ПИД-настройки запущен');
       LoggerService().log(
-        '   Начальное ${_isFrequencyDrive ? "давление" : "температура"}: $_initialTemperature${_isFrequencyDrive ? " бар" : "°C"}',
+        '   Начальное $_paramWord: $_initialTemperature $_paramUnit',
       );
       LoggerService().log(
-        '   ${_isFrequencyDrive ? "Выход ЧП" : "Открытие клапана"}: ${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}',
+        '   ${_isFrequencyDrive ? "Выход ЧП" : "Открытие клапана"}: '
+        '${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}',
       );
       LoggerService().log(
-        '   Тип клапана: ${_isAnalog ? "Аналоговый" : "Трёхпозиционный"}',
+        '   Тип привода: ${_isFrequencyDrive ? "Частотный преобразователь" : (_isAnalog ? "Аналоговый" : "Трёхпозиционный")}',
       );
     } catch (e) {
       _timer?.cancel();
@@ -795,7 +853,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       _hasStartedRising = true;
       _riseStartTime = DateTime.now();
       LoggerService().log(
-        '📈 Рост ${_isFrequencyDrive ? "давления" : "температуры"} начался в ${_riseStartTime!.toLocal().toString().substring(0, 19)}',
+        '📈 Рост $_paramWordGen начался в ${_riseStartTime!.toLocal().toString().substring(0, 19)}',
       );
     }
 
@@ -821,7 +879,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
         _hasStartedRising &&
         totalRise >= _riseTargetThreshold) {
       LoggerService().log(
-        '✅ Тест завершён: ${_isFrequencyDrive ? "давление стабилизировалось" : "температура стабилизировалась"} (рост ${totalRise.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"})',
+        '✅ Тест завершён: $_paramWord стабилизировалось (рост ${totalRise.toStringAsFixed(1)} $_paramUnit)',
       );
       _stopTest();
       return;
@@ -831,14 +889,14 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
         _hasStartedRising &&
         totalRise < _riseTargetThreshold) {
       LoggerService().log(
-        '⚠️ Тест завершён: ${_isFrequencyDrive ? "давление стабилизировалось" : "температура стабилизировалась"}, но рост всего ${totalRise.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"}',
+        '⚠️ Тест завершён: $_paramWord стабилизировалось, но рост всего ${totalRise.toStringAsFixed(1)} $_paramUnit',
       );
       _stopTest();
       if (mounted) {
         setState(() {
-          _statusMessage = _isFrequencyDrive
-              ? '⚠️ Рост давления мал (${totalRise.toStringAsFixed(1)} бар). Увеличьте частоту.'
-              : '⚠️ Рост температуры мал (${totalRise.toStringAsFixed(1)} °C). Увеличьте открытие клапана.';
+          _statusMessage =
+              '⚠️ Рост $_paramWordGen мал (${totalRise.toStringAsFixed(1)} $_paramUnit). '
+              '${_isFrequencyDrive ? "Увеличьте частоту." : "Увеличьте открытие клапана."}';
         });
       }
       return;
@@ -961,27 +1019,27 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     if (totalChange.abs() < _riseTargetThreshold) {
       setState(() {
-        _statusMessage = _isFrequencyDrive
-            ? '⚠️ Рост давления мал (${totalChange.toStringAsFixed(1)} бар). Увеличьте частоту.'
-            : '⚠️ Рост температуры мал (${totalChange.toStringAsFixed(1)} °C). Увеличьте открытие клапана.';
+        _statusMessage =
+            '⚠️ Рост $_paramWordGen мал (${totalChange.toStringAsFixed(1)} $_paramUnit). '
+            '${_isFrequencyDrive ? "Увеличьте частоту." : "Увеличьте открытие клапана."}';
+        _isRunning = false;
         _isFinished = true;
       });
       LoggerService().log(
-        '⚠️ Тест не удался: изменение ${_isFrequencyDrive ? "давления" : "температуры"} слишком мало (${totalChange.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"})',
+        '⚠️ Тест не удался: изменение $_paramWordGen слишком мало (${totalChange.toStringAsFixed(1)} $_paramUnit)',
       );
       return;
     }
 
     if (totalChange < 0) {
       setState(() {
-        _statusMessage = _isFrequencyDrive
-            ? '⚠️ Давление упало, а не выросло. Проверьте направление регулирования.'
-            : '⚠️ Температура упала, а не выросла. Проверьте направление регулирования.';
+        _statusMessage =
+            '⚠️ $_paramWord упало, а не выросло. Проверьте направление регулирования.';
         _isRunning = false;
         _isFinished = true;
       });
       LoggerService().log(
-        '⚠️ Тест не удался: ${_isFrequencyDrive ? "давление" : "температура"} упало (${totalChange.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"})',
+        '⚠️ Тест не удался: $_paramWord упало (${totalChange.toStringAsFixed(1)} $_paramUnit)',
       );
       return;
     }
@@ -997,9 +1055,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     }
     _gainK = double.parse(gainRaw.toStringAsFixed(3));
 
-    LoggerService().log(
-      '📊 K (усиление) = $_gainK ${_isFrequencyDrive ? "бар/%" : "°C/%"}',
-    );
+    LoggerService().log('📊 K (усиление) = $_gainK $_gainUnit');
 
     // if (_riseStartTime != null) {
     //   _delayTime = _riseStartTime!
@@ -1097,9 +1153,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     final typeText = _controllerType == 'pi' ? 'ПИ' : 'ПИД';
     LoggerService().log('📊 ===== РЕЗУЛЬТАТЫ НАСТРОЙКИ =====');
     LoggerService().log('📊 Параметры объекта:');
-    LoggerService().log(
-      '   K (усиление) = $K ${_isFrequencyDrive ? "бар/%" : "°C/%"}',
-    );
+    LoggerService().log('   K (усиление) = $K $_gainUnit');
     LoggerService().log('   τ (задержка) = $tau сек');
     LoggerService().log('   T (постоянная) = $T сек');
     LoggerService().log('📊 Коэффициенты регулятора ($typeText):');
@@ -1816,7 +1870,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
                   child: _buildResultItem(
                     'K (усиление)',
                     _gainK,
-                    _isFrequencyDrive ? 'бар/%' : '°C/%',
+                    _gainUnit,
                     Colors.blue,
                   ),
                 ),

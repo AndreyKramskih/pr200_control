@@ -1,0 +1,469 @@
+{
+  "project_name": "Бугульма",
+  "modbus_server": {
+    "ip": "192.168.101.250",
+    "port": 502,
+    "slave_id": 16,
+    "timeout": 3,
+    "retries": 3
+  },
+  "systems": {
+    "heating": {
+      "name": "Сетевые насосы",
+      "icon": "🔥",
+      "submenus": {
+        "sensors": {
+          "name": "Датчики",
+          "icon": "🌡️",
+          "type": "sensors",
+          "items": [
+			      {
+              "name": "Давление до насосов",
+              "address": 524,
+              "type": "float",
+              "unit": "бар",
+              "min": 0,
+              "max": 16,
+              "icon": "⛲"
+            },
+			      {
+              "name": "Давление после насосов",
+              "address": 526,
+              "type": "float",
+              "unit": "бар",
+              "min": 0,
+              "max": 16,
+              "icon": "⛲"
+            },
+            {
+              "name": "Перепад давления",
+              "address": 528,
+              "type": "float",
+              "unit": "бар",
+              "min": 0,
+              "max": 16,
+              "icon": "⛲"
+            },
+            {
+              "name": "Уставка перепада ",
+              "address": 532,
+              "type": "float",
+              "unit": "бар",
+              "min": 0,
+              "max": 16,
+              "is_setpoint": true,
+              "icon": "🎯"
+            }
+          ]
+        },
+        "relays": {
+          "name": "Реле",
+          "icon": "🔌",
+          "type": "relays",
+          "items": [
+            {
+              "name": "Реле сухого хода",
+              "address": 512,
+              "bit": 0,
+              "states": [
+                "Разомкнуто",
+                "Замкнуто"
+              ]
+            }
+          ]
+        },
+        "pumps": {
+          "name": "Насосы",
+          "icon": "🔄",
+          "type": "pumps",
+          "items": [
+            {
+              "name": "Насос 1",
+              "address": 512,
+              "bit": 2,
+              "states": [
+                "Выкл",
+                "Вкл"
+              ],
+              "mode_address": 514,
+              "mode_states": ["Выкл", "Основной", "Резервный"]
+            },
+			{
+              "name": "Насос 2",
+              "address": 512,
+              "bit": 3,
+              "states": [
+                "Выкл",
+                "Вкл"
+              ],
+              "mode_address": 514,
+              "mode_states": ["Выкл", "Основной", "Резервный"]
+            }
+          ]
+        },
+        "valve": {
+          "name": "Регулирование частоты",
+          "icon": "🎛️⚡",
+          "type": "valve",
+          "analog": true,
+          "fc": true,
+          "items": [
+            {
+              "name": "Режим работы",
+              "address": 512,
+              "bit": 13,
+              "states": [
+                "Авто",
+                "Ручной"
+              ]
+            },
+            {
+              "name": "Текущий выход на ЧП",
+              "address": 530,
+              "type": "float",
+              "readonly": true,
+              "min": 0,
+              "max": 100,
+              "unit": "%"
+            },
+           {
+              "name": "Заданный выход на ЧП",
+              "address": 519,
+              "type": "int",
+              "is_setpoint": true,
+              "min": 0,
+              "max": 50,
+              "default": 0,
+              "unit": "Гц"
+            }
+          ]
+        },
+        "reducer": {
+          "name": "Редуктор давления",
+          "icon": "⚙️",
+          "type": "valve",
+          "analog": true,
+          "items": [
+          {
+            "name": "Режим работы",
+            "address": 513,
+            "bit": 15,
+            "states": ["Авто", "Ручной"]
+          },
+          {
+            "name": "Текущее положение",
+            "address": 544,
+            "type": "float",
+            "readonly": true,
+            "min": 0,
+            "max": 100,
+            "unit": "%"
+          },
+          {
+            "name": "Заданное положение",
+            "address": 546,
+            "type": "int",
+            "is_setpoint": true,
+            "min": 0,
+            "max": 100,
+            "default": 50,
+            "unit": "%"
+          }
+          ]
+      },
+        "settings": {
+          "name": "Настройки",
+          "icon": "⚙️",
+          "type": "settings",
+          "groups": [
+            {
+              "name": "Настройки насосов",
+              "items": [
+                {
+                  "name": "Задержка РПД",
+                  "address": 517,
+                  "type": "int",
+                  "unit": "сек",
+                  "min": 1,
+                  "max": 60,
+                  "default": 15
+                },
+                {
+                  "name": "Время переключения",
+                  "address": 518,
+                  "type": "int",
+                  "unit": "ч",
+                  "min": 1,
+                  "max": 300,
+                  "default": 8
+                }
+              ]
+            },
+			{
+			  "name": "Настройки давлений",
+              "items": [
+                {
+                  "name": "Уставка перепада",
+                  "address": 532,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 2.5
+                },
+                {
+                  "name": "Мин давление",
+                  "address": 540,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 1.5
+                },
+                {
+                  "name": "Гист мин давление",
+                  "address": 542,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 0.5
+                },
+                {
+                  "name": "Мин перепад",
+                  "address": 536,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 0.5
+                },
+                {
+                  "name": "Гист мин перепад",
+                  "address": 538,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 16,
+                  "default": 0.5
+                }
+              ]
+            },
+            {
+              "name": "Настройки управления",
+              "items": [
+                {
+                  "name": "Коэф пропорц",
+                  "address": 520,
+                  "type": "int",
+                  "unit": "%/С",
+                  "min": 1,
+                  "max": 20,
+                  "default": 1
+                },
+                {
+                  "name": "Время интегр",
+                  "address": 521,
+                  "type": "int",
+                  "unit": "сек",
+                  "min": 1,
+                  "max": 100,
+                  "default": 10
+                },
+                {
+                  "name": "Время дифференц",
+                  "address": 522,
+                  "type": "int",
+                  "unit": "сек",
+                  "min": 0,
+                  "max": 20,
+                  "default": 0
+                },
+                {
+                  "name": "Зона нечув",
+                  "address": 528,
+                  "type": "float",
+                  "unit": "бар",
+                  "min": 0,
+                  "max": 20,
+                  "default": 0.2
+                },
+                {
+                  "name": "Мин частота",
+                  "address": 530,
+                  "type": "int",
+                  "unit": "Гц",
+                  "min": 0,
+                  "max": 100,
+                  "default": 35
+                }
+              ]
+            }
+          ]
+        },
+        "alarms": {
+          "name": "Аварии",
+          "icon": "️⚠️",
+          "type": "alarms",
+          "alarms": [
+            {
+              "name": "Авария насоса 1!",
+              "address": 512,
+              "bit": 6,
+              "description": "Авария насоса 1!"
+            },
+            {
+              "name": "Авария насоса 2!",
+              "address": 512,
+              "bit": 7,
+              "description": "Авария насоса 2!"
+            },
+
+			      {
+              "name": "Сухой ход!",
+              "address": 512,
+              "bit": 5,
+              "description": "Сухой ход!"
+            },
+			      {
+              "name": "Ошибка Рвх!",
+              "address": 512,
+              "bit": 10,
+              "description": "Ошибка Рвх!"
+            },
+            {
+              "name": "Ошибка Рвых!",
+              "address": 512,
+              "bit": 11,
+              "description": "Ошибка Рвых!"
+            },
+             {
+              "name": "Авария ЧП 1!",
+              "address": 512,
+              "bit": 8,
+              "description": "Ошибка Рвых!"
+            },
+             {
+              "name": "Авария ЧП 2!!",
+              "address": 512,
+              "bit": 9,
+              "description": "Ошибка Рвых!"
+            },
+		      	{
+              "name": "Авария насосов!",
+              "address": 512,
+              "bit": 15,
+              "description": "Авария насосов!"
+            }
+          ],
+          "reset_address": 512,
+          "reset_bit": 14
+        },
+        "startstop": {
+          "name": "Вкл_Выкл",
+          "icon": "▶️",
+          "type": "startstop",
+          "items": [
+            {
+              "name": "Вкл_Выкл",
+              "address": 512,
+              "bit": 12,
+              "states": [
+                "Выкл",
+                "Вкл"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "makeup": {
+      "name": "Подпитка",
+      "icon": "💧",
+      "submenus": {
+
+        "relays": {
+          "name": "Реле",
+          "icon": "🔌",
+          "type": "relays",
+          "items": [
+            {
+              "name": "Реле подпитки",
+              "address": 512,
+              "bit": 1,
+              "states": [
+                "Разомкнуто",
+                "Замкнуто"
+              ]
+            }
+          ]
+        },
+        "valve": {
+          "name": "Клапан",
+          "icon": "🚪",
+          "type": "valve",
+          "items": [
+            {
+              "name": "Соленоид",
+              "address": 513,
+              "bit": 1,
+              "states": [
+                "Выключен",
+                "Включен"
+              ]
+            }
+          ]
+        },
+        "settings": {
+          "name": "Настройки",
+          "icon": "⚙️",
+          "type": "settings",
+          "groups": [
+            {
+              "name": "Параметры подпитки",
+              "items": [
+
+                {
+                  "name": "Макс время подпитки",
+                  "address": 516,
+                  "type": "int",
+                  "unit": "мин",
+                  "min": 1,
+                  "max": 60,
+                  "default": 10
+                }
+              ]
+            }
+          ]
+        },
+        "alarms": {
+          "name": "Аварии",
+          "icon": "⚠️",
+          "type": "alarms",
+          "alarms": [
+            {
+              "name": "Авария подпитки",
+              "address": 513,
+              "bit": 0,
+              "description": "Превышение времени подпитки"
+            }
+          ],
+          "reset_address": 513,
+          "reset_bit": 14
+        }
+      }
+    }
+  },
+  "connection": {
+    "name": "Подключение к оборудованию",
+    "icon": "📡"
+  },
+  "connection_type": "rtu",
+  "rtu_config": {
+    "port": "/dev/bus/usb/002/002",
+    "baud_rate": 115200,
+    "data_bits": 8,
+    "stop_bits": 1,
+    "parity": "none"
+  }
+}
