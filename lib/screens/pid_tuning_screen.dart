@@ -83,7 +83,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
   double get _riseStartThreshold => _isFrequencyDrive ? 0.05 : 0.5;
 
   /// Минимальный значимый рост для расчёта.
-  double get _riseTargetThreshold => _isFrequencyDrive ? 0.2 : 2.0;
+  double get _riseTargetThreshold => _isFrequencyDrive ? 0.5 : 2.0;
 
   /// Допустимое колебание при проверке стационарности (5 сек).
   double get _stabilityThreshold => _isFrequencyDrive ? 0.02 : 0.5;
@@ -373,7 +373,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
         ? initialTemp
         : (initialTemp as num).toDouble();
 
-    _statusMessage = '⏳ Проверка стабильности температуры...';
+    _statusMessage = _isFrequencyDrive
+        ? '⏳ Проверка стабильности давления...'
+        : '⏳ Проверка стабильности температуры...';
     setState(() {});
 
     for (int i = 0; i < 5; i++) {
@@ -399,7 +401,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     if (!isStable) {
       _showError(
-        '❌ Процесс не стационарен. Подождите стабилизации температуры.',
+        _isFrequencyDrive
+            ? '❌ Процесс не стационарен. Подождите стабилизации давления.'
+            : '❌ Процесс не стационарен. Подождите стабилизации температуры.',
       );
       return;
     }
@@ -413,7 +417,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
         content: Text(
           'Перед запуском теста убедитесь:\n'
           '1. Регулятор переведён в ручной режим (Start/Stop = 0)\n'
-          '2. Процесс стационарен (температура не меняется)\n\n'
+          '2. Процесс стационарен (${_isFrequencyDrive ? "давление" : "температура"} не меняется)\n\n'
           'Программа автоматически:\n'
           '• Переключит ${_isFrequencyDrive ? "ЧП" : "клапан"} в ручной режим\n'
           '${_isAnalog ? '• Установит выход ${_isFrequencyDrive ? "ЧП" : "клапана"} на ${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}' : '• Откроет клапан на ${_valveOpening.round()}% (время хода: $travelTime сек)'}\n'
@@ -487,7 +491,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
       // 3. Запускаем таймер СРАЗУ — до подачи команды «открыть»
       setState(() {
-        _statusMessage = '📊 Открытие и сбор данных...';
+        _statusMessage = _isFrequencyDrive
+            ? '📊 Подача частоты и сбор данных...'
+            : '📊 Открытие и сбор данных...';
       });
       _timer?.cancel();
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -558,8 +564,12 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       }
 
       LoggerService().log('▶️ Тест ПИД-настройки запущен');
-      LoggerService().log('   Начальная температура: $_initialTemperature°C');
-      LoggerService().log('   Открытие клапана: ${_valveOpening.round()}%');
+      LoggerService().log(
+        '   Начальное ${_isFrequencyDrive ? "давление" : "температура"}: $_initialTemperature${_isFrequencyDrive ? " бар" : "°C"}',
+      );
+      LoggerService().log(
+        '   ${_isFrequencyDrive ? "Выход ЧП" : "Открытие клапана"}: ${_valveOpening.round()}${_isFrequencyDrive ? " Гц" : "%"}',
+      );
       LoggerService().log(
         '   Тип клапана: ${_isAnalog ? "Аналоговый" : "Трёхпозиционный"}',
       );
@@ -785,14 +795,17 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
       _hasStartedRising = true;
       _riseStartTime = DateTime.now();
       LoggerService().log(
-        '📈 Рост температуры начался в ${_riseStartTime!.toLocal().toString().substring(0, 19)}',
+        '📈 Рост ${_isFrequencyDrive ? "давления" : "температуры"} начался в ${_riseStartTime!.toLocal().toString().substring(0, 19)}',
       );
     }
 
-    final currentInt = currentTemp.round();
-    final previousInt = _temperatureHistory.round();
+    // Точность сравнения: для ЧП 0.01 бар (иначе округление до целого
+    // "схлопывает" медленный рост и тест преждевременно считает
+    // стабилизацию). Для температуры — 0.1 °C.
+    final double precision = _isFrequencyDrive ? 0.01 : 0.1;
+    final same = (currentTemp - _temperatureHistory).abs() < precision;
 
-    if (currentInt == previousInt) {
+    if (same) {
       if (_hasStartedRising) {
         _stableCounter++;
       }
@@ -802,27 +815,30 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     _temperatureHistory = currentTemp;
 
-    if (_stableCounter >= 5 &&
+    final int stableNeeded = _isFrequencyDrive ? 15 : 5;
+
+    if (_stableCounter >= stableNeeded &&
         _hasStartedRising &&
         totalRise >= _riseTargetThreshold) {
       LoggerService().log(
-        '✅ Тест завершён: температура стабилизировалась (рост ${totalRise.toStringAsFixed(1)}°C)',
+        '✅ Тест завершён: ${_isFrequencyDrive ? "давление стабилизировалось" : "температура стабилизировалась"} (рост ${totalRise.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"})',
       );
       _stopTest();
       return;
     }
 
-    if (_stableCounter >= 10 &&
+    if (_stableCounter >= stableNeeded * 2 &&
         _hasStartedRising &&
         totalRise < _riseTargetThreshold) {
       LoggerService().log(
-        '⚠️ Тест завершён: температура стабилизировалась, но рост всего ${totalRise.toStringAsFixed(1)}°C',
+        '⚠️ Тест завершён: ${_isFrequencyDrive ? "давление стабилизировалось" : "температура стабилизировалась"}, но рост всего ${totalRise.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"}',
       );
       _stopTest();
       if (mounted) {
         setState(() {
-          _statusMessage =
-              '⚠️ Рост температуры мал (${totalRise.toStringAsFixed(1)}°C). Увеличьте открытие клапана.';
+          _statusMessage = _isFrequencyDrive
+              ? '⚠️ Рост давления мал (${totalRise.toStringAsFixed(1)} бар). Увеличьте частоту.'
+              : '⚠️ Рост температуры мал (${totalRise.toStringAsFixed(1)} °C). Увеличьте открытие клапана.';
         });
       }
       return;
@@ -855,7 +871,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     if (_isAnalog) {
       // ─── Аналоговый: сначала закрываем, потом результаты ───
       setState(() {
-        _statusMessage = '⏳ Закрытие клапана...';
+        _statusMessage = _isFrequencyDrive
+            ? '⏳ Сброс частоты на 0 Гц...'
+            : '⏳ Закрытие клапана...';
         _isRunning = false;
       });
 
@@ -943,26 +961,27 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     if (totalChange.abs() < _riseTargetThreshold) {
       setState(() {
-        _statusMessage =
-            '⚠️ Рост температуры мал (${totalChange.toStringAsFixed(1)}°C). Увеличьте открытие клапана.';
-        _isRunning = false;
+        _statusMessage = _isFrequencyDrive
+            ? '⚠️ Рост давления мал (${totalChange.toStringAsFixed(1)} бар). Увеличьте частоту.'
+            : '⚠️ Рост температуры мал (${totalChange.toStringAsFixed(1)} °C). Увеличьте открытие клапана.';
         _isFinished = true;
       });
       LoggerService().log(
-        '⚠️ Тест не удался: изменение температуры слишком мало (${totalChange.toStringAsFixed(1)}°C)',
+        '⚠️ Тест не удался: изменение ${_isFrequencyDrive ? "давления" : "температуры"} слишком мало (${totalChange.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"})',
       );
       return;
     }
 
     if (totalChange < 0) {
       setState(() {
-        _statusMessage =
-            '⚠️ Температура упала, а не выросла. Проверьте направление регулирования.';
+        _statusMessage = _isFrequencyDrive
+            ? '⚠️ Давление упало, а не выросло. Проверьте направление регулирования.'
+            : '⚠️ Температура упала, а не выросла. Проверьте направление регулирования.';
         _isRunning = false;
         _isFinished = true;
       });
       LoggerService().log(
-        '⚠️ Тест не удался: температура упала (${totalChange.toStringAsFixed(1)}°C)',
+        '⚠️ Тест не удался: ${_isFrequencyDrive ? "давление" : "температура"} упало (${totalChange.toStringAsFixed(1)} ${_isFrequencyDrive ? "бар" : "°C"})',
       );
       return;
     }
@@ -1078,7 +1097,9 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     final typeText = _controllerType == 'pi' ? 'ПИ' : 'ПИД';
     LoggerService().log('📊 ===== РЕЗУЛЬТАТЫ НАСТРОЙКИ =====');
     LoggerService().log('📊 Параметры объекта:');
-    LoggerService().log('   K (усиление) = $K °C/%');
+    LoggerService().log(
+      '   K (усиление) = $K ${_isFrequencyDrive ? "бар/%" : "°C/%"}',
+    );
     LoggerService().log('   τ (задержка) = $tau сек');
     LoggerService().log('   T (постоянная) = $T сек');
     LoggerService().log('📊 Коэффициенты регулятора ($typeText):');

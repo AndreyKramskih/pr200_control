@@ -43,6 +43,16 @@
               "min": 0,
               "max": 16,
               "icon": "⛲"
+            },
+            {
+              "name": "Уставка перепада ",
+              "address": 517,
+              "type": "float",
+              "unit": "бар",
+              "min": 0,
+              "max": 16,
+              "is_setpoint": true,
+              "icon": "🎯"
             }
           ]
         },
