@@ -46,7 +46,7 @@
             },
             {
               "name": "Уставка перепада ",
-              "address": 517,
+              "address": 532,
               "type": "float",
               "unit": "бар",
               "min": 0,
