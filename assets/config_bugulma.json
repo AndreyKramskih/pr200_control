@@ -96,7 +96,7 @@
                 "Выкл",
                 "Вкл"
               ],
-              "mode_address": 514,
+              "mode_address": 515,
               "mode_states": ["Выкл", "Основной", "Резервный"]
             }
           ]
@@ -248,7 +248,7 @@
                 },
                 {
                   "name": "Зона нечув",
-                  "address": 528,
+                  "address": 534,
                   "type": "float",
                   "unit": "бар",
                   "min": 0,
@@ -257,7 +257,7 @@
                 },
                 {
                   "name": "Мин частота",
-                  "address": 530,
+                  "address": 523,
                   "type": "int",
                   "unit": "Гц",
                   "min": 0,
