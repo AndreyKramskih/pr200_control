@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'owen_cloud_config.dart';
 import 'http_config.dart';
+import 'pid_test_settings.dart';
 
 class ConfigModel {
   final String projectName;
@@ -11,6 +12,10 @@ class ConfigModel {
   RtuConfig? rtuConfig; // ✅ Настройки RTU
   OwenCloudConfig? cloudConfig; // ← Cloud
   HttpConfig? httpConfig; // ← HTTP (свой сервер)
+  /// Настройки порогов ПИД-теста (давление / температура).
+  /// null — используются дефолты (PidTestThresholds.forPressure/forTemperature).
+  PidTestSettings? pidTestSettings;
+
   /// Путь к папке с документами проекта.
   /// null — пользователь ещё не выбрал папку.
   String? materialsPath;
@@ -24,6 +29,7 @@ class ConfigModel {
     this.rtuConfig,
     this.cloudConfig,
     this.httpConfig,
+    this.pidTestSettings,
     this.materialsPath,
   });
 
@@ -48,6 +54,11 @@ class ConfigModel {
           : null,
       httpConfig: json['http_config'] != null
           ? HttpConfig.fromJson(json['http_config'] as Map<String, dynamic>)
+          : null,
+      pidTestSettings: json['pid_test_settings'] != null
+          ? PidTestSettings.fromJson(
+              json['pid_test_settings'] as Map<String, dynamic>,
+            )
           : null,
       materialsPath: json['materials_path']?.toString(),
     );
@@ -75,6 +86,7 @@ class ConfigModel {
     if (rtuConfig != null) 'rtu_config': rtuConfig!.toJson(),
     if (cloudConfig != null) 'cloud_config': cloudConfig!.toJson(),
     if (httpConfig != null) 'http_config': httpConfig!.toJson(),
+    if (pidTestSettings != null) 'pid_test_settings': pidTestSettings!.toJson(),
     if (materialsPath != null && materialsPath!.isNotEmpty)
       'materials_path': materialsPath,
   };

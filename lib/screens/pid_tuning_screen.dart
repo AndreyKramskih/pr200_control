@@ -8,6 +8,8 @@ import '../services/modbus_service.dart';
 import '../services/modbus_rtu_service.dart';
 import '../services/logger_service.dart';
 import '../services/owen_cloud_service.dart';
+import 'pid_test_settings_screen.dart';
+import '../models/pid_test_settings.dart';
 
 /// Экран автоматической настройки ПИД-регулятора по кривой разгона
 class PidTuningScreen extends StatefulWidget {
@@ -79,15 +81,33 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
   /// Включает терминологию ЧП и датчики давления вместо температур.
   bool get _isFrequencyDrive => widget.valveSubmenu.isFrequencyDrive;
 
-  /// Порог «рост начался» (температура °C / давление бар).
-  double get _riseStartThreshold => _isFrequencyDrive ? 0.05 : 0.5;
+  /// Настройки порогов теста из конфига (или дефолты, если не заданы).
+  PidTestThresholds get _thresholds {
+    final config = Provider.of<ConfigModel>(context, listen: false);
+    final s = config.pidTestSettings;
 
-  /// Минимальный значимый рост для расчёта.
-  double get _riseTargetThreshold => _isFrequencyDrive ? 0.5 : 2.0;
+    // Какой набор применить: давление или температура.
+    // Определяем по выбранному датчику ОС; если ещё не выбран — по ЧП.
+    bool isPressure;
+    if (_selectedSensor != null) {
+      isPressure = _isPressureSensor(_selectedSensor!);
+    } else {
+      isPressure = _isFrequencyDrive;
+    }
 
-  /// Допустимое колебание при проверке стационарности (5 сек).
-  double get _stabilityThreshold => _isFrequencyDrive ? 0.02 : 0.5;
+    if (isPressure) {
+      return s?.pressure ?? PidTestThresholds.forPressure();
+    } else {
+      return s?.temperature ?? PidTestThresholds.forTemperature();
+    }
+  }
 
+  double get _stabilityThreshold => _thresholds.stabilityThreshold;
+  double get _riseStartThreshold => _thresholds.riseStartThreshold;
+  double get _riseTargetThreshold => _thresholds.riseTargetThreshold;
+  double get _precision => _thresholds.precision;
+  int get _stableNeeded => _thresholds.stableNeeded;
+  int get _timeoutSec => _thresholds.timeoutSec;
   // ─── Слова и единицы по выбранному датчику ОС ───
 
   /// Какой параметр регулируем: «давление», «температура» или «параметр».
@@ -263,25 +283,6 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     // Клапан — любой датчик из sensors.
     return true;
   }
-
-  // bool _isTemperatureSensor(ItemConfig item) {
-  //   if (item.type != 'float' && item.type != 'int') return false;
-  //   if (item.bit != null) return false;
-
-  //   final unit = item.unit?.toLowerCase() ?? '';
-  //   if (unit.contains('°c') || unit.contains('c') || unit.contains('град')) {
-  //     return true;
-  //   }
-
-  //   final name = item.name.toLowerCase();
-  //   if (name.contains('температур') ||
-  //       name.contains('temp') ||
-  //       name.contains('°c')) {
-  //     return true;
-  //   }
-
-  //   return false;
-  // }
 
   bool _isPressureSensor(ItemConfig item) {
     if (item.type != 'float' && item.type != 'int') return false;
@@ -860,7 +861,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
     // Точность сравнения: для ЧП 0.01 бар (иначе округление до целого
     // "схлопывает" медленный рост и тест преждевременно считает
     // стабилизацию). Для температуры — 0.1 °C.
-    final double precision = _isFrequencyDrive ? 0.01 : 0.1;
+    final double precision = _precision;
     final same = (currentTemp - _temperatureHistory).abs() < precision;
 
     if (same) {
@@ -873,7 +874,7 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     _temperatureHistory = currentTemp;
 
-    final int stableNeeded = _isFrequencyDrive ? 15 : 5;
+    final int stableNeeded = _stableNeeded;
 
     if (_stableCounter >= stableNeeded &&
         _hasStartedRising &&
@@ -904,10 +905,12 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
 
     if (_startTime != null) {
       final elapsed = DateTime.now().difference(_startTime!);
-      if (elapsed.inSeconds > 300) {
-        LoggerService().log('⏰ Таймаут теста (5 минут)');
+      if (elapsed.inSeconds > _timeoutSec) {
+        LoggerService().log('⏰ Таймаут теста ($_timeoutSec сек)');
         _stopTest();
-        _showError('⏰ Тест превысил 5 минут. Проверьте, открылся ли клапан.');
+        _showError(
+          '⏰ Тест превысил $_timeoutSec сек. Проверьте, открылся ли клапан.',
+        );
         return;
       }
     }
@@ -1419,6 +1422,16 @@ class _PidTuningScreenState extends State<PidTuningScreen> {
             Navigator.pop(context);
           },
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Настройки порогов теста',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PidTestSettingsScreen()),
+            ),
+          ),
+        ],
       ),
       body: Container(
         decoration: BoxDecoration(
