@@ -494,8 +494,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         LoggerService().log('❌ TCP тест ошибка: $e', level: LogLevel.error);
       }
     } else {
-      // RTU тест (у вас уже написан)
-      if (_selectedDevice == null) {
+      // RTU тест
+      if (_selectedDevice == null && !rtuService.connected) {
         setState(() {
           _status = '❌ Выберите USB устройство';
           _statusColor = Colors.orange;
@@ -510,32 +510,56 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       });
 
       try {
-        // ✅ Если TCP подключен — отключаем его для теста
+        // Если TCP подключен — отключаем его для теста
         if (modbus.connected) {
           LoggerService().log('🔄 Отключаем TCP перед тестом RTU');
           modbus.disconnect();
         }
 
-        final String devicePath = _selectedDevice!.deviceName;
-        final success = await rtuService.connect(
-          port: devicePath,
-          slaveId: int.tryParse(_slaveController.text) ?? 1,
-          timeout: 2,
-          baudRate: _baudRate,
-        );
+        bool success;
 
-        setState(() {
-          _isTesting = false;
-          if (success) {
-            _status = '✅ RTU устройство $devicePath доступно';
-            _statusColor = Colors.green;
-            rtuService.disconnect();
-          } else {
-            _status = '❌ RTU устройство не отвечает';
-            _statusColor = Colors.red;
-          }
-        });
-        LoggerService().log('RTU тест: $success');
+        if (rtuService.connected) {
+          // ✅ Уже подключены — не переподключаемся, просто читаем
+          //    тестовый регистр. Соединение не рвём.
+          final reg = await rtuService.readRegister(512);
+          success = reg != null;
+          LoggerService().log(
+            'RTU тест (уже подключён): readRegister(512) = $reg',
+          );
+
+          setState(() {
+            _isTesting = false;
+            if (success) {
+              _status = '✅ RTU устройство отвечает';
+              _statusColor = Colors.green;
+            } else {
+              _status = '❌ RTU устройство не отвечает: ${rtuService.lastError}';
+              _statusColor = Colors.red;
+            }
+          });
+        } else {
+          // Не подключены — подключаемся, проверяем, отключаемся (как раньше)
+          final String devicePath = _selectedDevice!.deviceName;
+          success = await rtuService.connect(
+            port: devicePath,
+            slaveId: int.tryParse(_slaveController.text) ?? 1,
+            timeout: 2,
+            baudRate: _baudRate,
+          );
+
+          setState(() {
+            _isTesting = false;
+            if (success) {
+              _status = '✅ RTU устройство $devicePath доступно';
+              _statusColor = Colors.green;
+              rtuService.disconnect();
+            } else {
+              _status = '❌ RTU устройство не отвечает: ${rtuService.lastError}';
+              _statusColor = Colors.red;
+            }
+          });
+          LoggerService().log('RTU тест: $success');
+        }
       } catch (e) {
         setState(() {
           _isTesting = false;
