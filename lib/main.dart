@@ -22,6 +22,10 @@ import 'services/logger_service.dart';
 import 'services/owen_cloud_service.dart';
 import 'services/http_modbus_service.dart';
 import 'services/alarm_monitor.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'services/app_version_service.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
   runZonedGuarded(
@@ -71,6 +75,7 @@ class MyApp extends StatefulWidget {
 }
 
 class MyAppState extends State<MyApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   ConfigModel? _config;
   late ModbusService _modbusService;
   late ModbusRtuService _modbusRtuService;
@@ -188,6 +193,10 @@ class MyAppState extends State<MyApp> {
           _isLoading = false;
         });
       }
+
+      // ✅ Проверка обновлений приложения — в фоне, не блокирует автоподключение
+      // ignore: unawaited_futures
+      _checkAppUpdate();
 
       // ✅ Автоподключение запускаем в фоне, чтобы не блокировать UI
       //    (иначе Owen Cloud с таймаутом 15с вешает главный поток → ANR)
@@ -354,6 +363,111 @@ class MyAppState extends State<MyApp> {
     }
   }
 
+  Future<void> _checkAppUpdate() async {
+    final baseUrl =
+        _config?.httpConfig?.baseUrl ?? AppVersionService.defaultBaseUrl;
+
+    final info = await AppVersionService.checkForUpdate(baseUrl: baseUrl);
+    if (info == null) return;
+
+    // «Не спрашивать эту версию»
+    final prefs = await SharedPreferences.getInstance();
+    final skippedBuild = prefs.getInt('skipped_build') ?? -1;
+    if (!info.mandatory && info.build == skippedBuild) {
+      LoggerService().log(
+        'ℹ️ Версия ${info.version}+${info.build} пропущена пользователем',
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    final ctx = _navigatorKey.currentContext;
+    if (ctx == null) {
+      LoggerService().log(
+        '⚠️ Не удалось показать диалог обновления: нет контекста',
+        level: LogLevel.warning,
+      );
+      return;
+    }
+
+    final pkg = await PackageInfo.fromPlatform();
+    final currentBuild = int.tryParse(pkg.buildNumber) ?? 0;
+
+    final result = await showDialog<String>(
+      context: ctx,
+      barrierDismissible: !info.mandatory,
+      builder: (dialogCtx) => PopScope(
+        canPop: !info.mandatory,
+        child: AlertDialog(
+          title: Text('Доступно обновление ${info.version}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (info.notes.isNotEmpty) ...[
+                Text(info.notes),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                'Текущая версия: ${pkg.version}+$currentBuild → '
+                'новая: ${info.version}+${info.build}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              if (info.mandatory) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Это обновление обязательно для продолжения работы.',
+                  style: TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            if (!info.mandatory)
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx, 'later'),
+                child: const Text('Позже'),
+              ),
+            if (!info.mandatory)
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx, 'skip'),
+                child: const Text('Не спрашивать'),
+              ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogCtx, 'update'),
+              child: const Text('Обновить'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result == 'update') {
+      final uri = Uri.tryParse(info.url);
+      if (uri != null) {
+        try {
+          final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+          if (!ok) {
+            LoggerService().log(
+              '⚠️ Не удалось открыть URL обновления: ${info.url}',
+              level: LogLevel.warning,
+            );
+          }
+        } catch (e) {
+          LoggerService().log(
+            '⚠️ Ошибка launchUrl: $e',
+            level: LogLevel.warning,
+          );
+        }
+      }
+    } else if (result == 'skip') {
+      await prefs.setInt('skipped_build', info.build);
+      LoggerService().log(
+        'ℹ️ Версия ${info.version}+${info.build} помечена «не спрашивать»',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -435,6 +549,7 @@ class MyAppState extends State<MyApp> {
             darkTheme: _buildDarkTheme(),
             themeMode: themeProvider.themeMode,
             debugShowCheckedModeBanner: false,
+            navigatorKey: _navigatorKey,
             initialRoute: '/',
             routes: {
               '/': (context) => const MainMenuScreen(),
